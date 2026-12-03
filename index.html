@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+SC:wght@200;300;400&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1a1a; --mute:#77746e; --line:#e2e0db; --line2:#c9c6bf; --bg:#f4f3f0; --panel:#fff;
+  --serif:"EB Garamond",Garamond,"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --script:Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive;
+  --sans:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--serif);font-weight:300;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:15px;letter-spacing:.01em}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:14px;padding:0 22px;height:56px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;position:relative;z-index:30}
+.brand{font-family:var(--script);font-size:30px;line-height:1;white-space:nowrap;padding-top:2px}
+.title{border:0;border-bottom:1px solid transparent;background:transparent;padding:4px 2px;font-size:16px;width:min(240px,26vw);margin-left:14px;border-radius:0}
+.title:hover{border-bottom-color:var(--line2)} .title:focus{border-bottom-color:var(--ink);outline:none}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mute);white-space:nowrap}
+.chip i{width:6px;height:6px;border-radius:50%;background:#6c9a7b}
+.chip.busy i{background:#c9a24a} .chip.bad i{background:#b85c5c}
+.btn{border:1px solid var(--ink);background:transparent;border-radius:2px;padding:6px 16px;white-space:nowrap;transition:background .15s,color .15s}
+.btn:hover{background:#f0eeea}
+.btn.pri{background:var(--ink);color:#fff} .btn.pri:hover{background:#000}
+.btn.ok{border-color:var(--line2);color:var(--mute)}
+.btn.sm{padding:4px 12px;font-size:14px}
+.ib{min-width:32px;height:32px;border:1px solid var(--line2);background:transparent;border-radius:2px;display:inline-grid;place-items:center;padding:0 9px;font-size:14px;flex:none;white-space:nowrap}
+.ib:hover{border-color:var(--ink)}
+.ib[disabled]{opacity:.3;pointer-events:none}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:42px;background:var(--panel);border:1px solid var(--line2);border-radius:2px;box-shadow:0 14px 36px rgba(0,0,0,.12);padding:6px 0;min-width:190px;display:none;z-index:50}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 18px}
+.menu button:hover{background:#f4f3f0}
+
+/* ---------- fold tabs ---------- */
+.fl{position:relative;height:0;flex:none;z-index:35}
+.fold{position:absolute;border:1px solid var(--line2);background:var(--panel);color:var(--ink);padding:0;display:grid;place-items:center;opacity:.9;z-index:36;transition:background .15s,color .15s;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.fold::after{content:"";position:absolute;inset:-8px}
+.fold svg{width:16px;height:16px}
+.fold:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.fl-top .fold{right:28px;top:0;width:76px;height:28px;border-top:0;border-radius:0 0 4px 4px}
+.fl-tools .fold{left:50%;top:0;margin-left:-38px;width:76px;height:28px;border-top:0;border-radius:0 0 4px 4px}
+.fl-bottom .fold{left:50%;bottom:0;margin-left:-38px;width:76px;height:28px;border-bottom:0;border-radius:4px 4px 0 0}
+.fold-v{left:100%;top:50%;margin-top:-44px;width:28px;height:88px;border-left:0;border-radius:0 4px 4px 0}
+#foldPage svg{transform:rotate(180deg)} #foldSide svg{transform:rotate(-90deg)}
+body.hide-top #foldTop svg,body.hide-tools #foldTools svg{transform:rotate(180deg)}
+body.hide-page #foldPage svg{transform:none} body.hide-side #foldSide svg{transform:rotate(90deg)}
+body.hide-top .top,body.hide-side .side,body.hide-tools .tools,body.hide-page .pagebar{display:none}
+.sidewrap{position:relative;flex:none;display:flex;min-height:0;z-index:36}
+
+/* ---------- layout ---------- */
+.app{flex:1;display:flex;min-height:0}
+.side{width:296px;flex:none;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);scrollbar-width:thin}
+.card{padding:22px 24px 24px;border-bottom:1px solid var(--line)}
+.card h3{font-weight:400;font-size:15px;letter-spacing:.14em;margin:0 0 16px}
+.lab{font-size:13.5px;color:var(--mute);margin:16px 0 8px;display:flex;justify-content:space-between}
+.hint{font-size:13px;color:var(--mute);margin:12px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;flex:none}
+.sw.on{outline:1px solid var(--ink);outline-offset:2px}
+input[type=color]{width:22px;height:22px;padding:0;border:1px solid var(--line2);border-radius:50%;background:none;overflow:hidden;flex:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0} input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+input[type=range]{width:100%;accent-color:var(--ink);margin:0;height:18px}
+select{border:1px solid var(--line2);border-radius:2px;padding:5px 8px;background:#fff;max-width:100%}
+.seg{display:flex;border:1px solid var(--line2);border-radius:2px;overflow:hidden;flex:none}
+.seg button{border:0;background:none;padding:4px 13px;font-size:14px;border-right:1px solid var(--line2)}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:#f4f3f0}
+.seg button.on{background:var(--ink);color:#fff}
+.pv{height:210px;display:grid;place-items:center;background:#f4f3f0;border-radius:2px}
+.mini{position:relative;flex:none;cursor:grab;touch-action:none}
+.mini .item{pointer-events:none}
+.patgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pt{position:relative;aspect-ratio:1;border:1px solid var(--line2);border-radius:2px;background-color:#fff;padding:0;overflow:hidden;display:grid;place-items:center;font-size:13px;color:var(--mute)}
+.pt.on{outline:1px solid var(--ink);outline-offset:2px;border-color:var(--ink)}
+.pt.up{border-style:dashed;cursor:pointer;font-size:20px}
+.rm{position:absolute;top:2px;right:2px;width:16px;height:16px;background:#fff;border:1px solid var(--ink);font-size:11px;line-height:13px;text-align:center;display:none;font-style:normal;cursor:pointer;z-index:2;color:var(--ink)}
+.pt:hover .rm,.tile:hover .rm,.shelfi:hover .rm{display:block}
+.shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.shelf:empty::before{content:"尚无收藏";grid-column:1/-1;color:var(--mute);font-size:13.5px}
+.shelfi{position:relative;display:grid;place-items:center;height:80px;background:#f4f3f0;border-radius:2px}
+
+/* ---------- stage ---------- */
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.dock{display:flex;gap:2px;flex:none;padding:8px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.dk{border:1px solid transparent;background:transparent;border-radius:2px;padding:5px 16px;font-size:15px}
+.dk:hover{border-color:var(--line2)} .dk.on{background:var(--ink);color:#fff}
+.insp{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:48px;padding:7px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;font-size:14px}
+.insp .g{display:flex;align-items:center;gap:8px}
+.insp .g>b{font-weight:300;color:var(--mute);font-size:13.5px}
+.insp input[type=range]{width:100px}
+.insp .sw{width:18px;height:18px} .insp input[type=color]{width:18px;height:18px}
+.insp .sep{width:1px;height:20px;background:var(--line)}
+.insp .tag{font-style:italic;font-size:16px;min-width:44px}
+.scroller{flex:1;display:flex;overflow:auto;padding:32px;min-height:0;background:#e9e8e4}
+.scroller.over{box-shadow:inset 0 0 0 1px var(--ink)}
+.wrap{margin:auto;position:relative;flex:none}
+.paper{position:absolute;left:0;top:0;width:1280px;height:860px;transform-origin:0 0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08),0 22px 60px rgba(0,0,0,.16);background-color:#fff}
+.bgimg{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none}
+.pagebar{flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;height:46px;background:var(--panel);border-top:1px solid var(--line);min-width:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none;align-items:center}
+.tab{border:0;border-bottom:1px solid transparent;background:transparent;padding:4px 12px;white-space:nowrap;display:flex;gap:8px;align-items:center;flex:none;color:var(--mute)}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tab input{border:0;background:transparent;width:80px;outline:none;padding:0}
+.tab i{font-style:normal;font-size:13px;color:var(--mute)} .tab i:hover{color:var(--ink)}
+.zoom{display:flex;align-items:center;gap:8px;flex:none}
+.zsel{border:1px solid var(--line2);border-radius:2px;padding:5px 6px;background:#fff;font-size:14px;height:32px;min-width:96px}
+
+/* popover */
+.pop{position:absolute;left:20px;top:50px;width:min(420px,92%);max-height:min(62vh,440px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:2px;box-shadow:0 18px 44px rgba(0,0,0,.14);padding:16px 18px;z-index:40;display:none}
+.pop.open{display:block}
+.pop h4{font-weight:400;font-size:14px;letter-spacing:.14em;color:var(--mute);margin:16px 0 8px}
+.pop h4:first-child{margin-top:0}
+.tiles{display:flex;flex-wrap:wrap;gap:2px}
+.tile{position:relative;width:44px;height:44px;border:1px solid transparent;background:none;display:grid;place-items:center;font-size:24px;padding:0;touch-action:none;cursor:grab;font-family:var(--serif);font-variant-emoji:text}
+.tile:hover{background:#f4f3f0}
+.tile.img{background:#f4f3f0} .tile.img img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.tile.up{border:1px dashed var(--line2);font-size:20px;cursor:pointer}
+.tilet{width:90px;height:38px;display:grid;place-items:center;touch-action:none;cursor:grab;border:1px solid transparent;background:none;padding:0}
+.tilet:hover{background:#f4f3f0}
+.tilet .tp{width:74px;height:22px;clip-path:var(--zig);pointer-events:none}
+:root{--zig:polygon(0 0,2.5% 12%,0 25%,2.5% 37%,0 50%,2.5% 62%,0 75%,2.5% 87%,0 100%,100% 100%,97.5% 87%,100% 75%,97.5% 62%,100% 50%,97.5% 37%,100% 25%,97.5% 12%,100% 0)}
+
+/* ---------- items on paper ---------- */
+.item{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transform-origin:center center;isolation:isolate}
+.item.sel{outline:1px solid var(--ink);outline-offset:4px}
+.item.editing{cursor:text}
+.hd{display:none;position:absolute;width:12px;height:12px;margin:-6px;background:#fff;border:1px solid var(--ink);font-style:normal;line-height:1;place-items:center;color:var(--ink);transform:scale(calc(1 / var(--z,1)));z-index:5;touch-action:none}
+.item.sel:not(.editing) .hd{display:grid}
+.hd-del{right:-18px;top:-18px;width:18px;height:18px;margin:-9px;background:var(--ink);color:#fff;font-size:13px;cursor:pointer;border-color:var(--ink)}
+.hd-rs{right:0;bottom:0;cursor:nwse-resize}
+.hd-rot{left:50%;top:0;margin-left:-6px;border-radius:50%;transform:translateY(calc(-26px / var(--z,1))) scale(calc(1 / var(--z,1)));cursor:grab}
+.ghost{position:fixed!important;z-index:9999;pointer-events:none;opacity:.9;transform-origin:center}
+
+/* note: Miro-style flat sticky with a darker base band and a soft lifted corner */
+.mini .t-note::after{content:"";position:absolute;right:4%;bottom:9px;width:62%;height:18px;border-radius:50%;box-shadow:0 12px 10px rgba(0,0,0,.2);transform:rotate(3deg);z-index:-1}
+.face{position:absolute;inset:0;background:linear-gradient(170deg,var(--c1),var(--c2));overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 18px rgba(0,0,0,.08)}
+.mini .face{box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.pat{position:absolute;inset:0}
+.strip{display:none;position:absolute;left:0;right:0;bottom:0;height:9%;min-height:8px;background:var(--c3);opacity:.9}
+.mini .strip{display:block}
+.txt{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:12px 16px;text-align:center;line-height:1.45;pointer-events:none}
+.mini .txt{bottom:9%}
+.edit{width:100%;max-height:100%;overflow:hidden;white-space:pre-wrap;word-break:break-word;outline:none}
+.item.editing .edit{pointer-events:auto;cursor:text;user-select:text;-webkit-user-select:text}
+.t-text .txt{position:static;display:block;padding:2px 4px;text-align:left}
+.t-text .edit{max-height:none;overflow:visible;min-height:1em}
+.t-text.stamp .edit{border:1px solid currentColor;padding:6px 18px;text-align:center;letter-spacing:.22em}
+.t-text{height:auto!important}
+.emo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:1;font-family:var(--serif);font-variant-emoji:text}
+.t-image .frame{width:100%;height:100%}
+.t-image img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.t-image[data-frame=none] .frame{filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
+.t-image[data-frame=sticker] .frame{filter:drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 3px 5px rgba(0,0,0,.25))}
+.t-image[data-frame=polaroid] .frame{background:#fff;padding:9px 9px 34px;box-shadow:0 2px 10px rgba(0,0,0,.22)}
+.t-image[data-frame=round] .frame{border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.t-image[data-frame=circle] .frame{border-radius:50%;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.tapebody{width:100%;height:100%;clip-path:var(--zig)}
+.t-tape{filter:drop-shadow(0 1px 1px rgba(0,0,0,.14))}
+
+/* modal / toast */
+.modal{position:fixed;inset:0;background:rgba(26,26,26,.38);display:grid;place-items:center;z-index:200;padding:16px}
+.mbox{background:#fff;border-radius:2px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:28px 32px;max-width:540px;width:100%;max-height:90vh;overflow:auto}
+.mbox h2{font-weight:400;font-size:21px;letter-spacing:.06em;margin:0 0 14px}
+.mbody{line-height:1.75;font-size:15px}
+.mbody ol{padding-left:20px;margin:6px 0} .mbody code{background:#f4f3f0;padding:1px 6px;font-size:13px;word-break:break-all;font-family:Menlo,Consolas,monospace}
+.mbody input[type=text]{width:100%;border:1px solid var(--line2);border-radius:2px;padding:8px 10px;margin-top:6px}
+.mbody .warn{background:#f7f1de;padding:10px 14px;margin:8px 0}
+.mbody kbd{border:1px solid var(--line2);border-radius:2px;padding:0 6px;font-family:inherit;font-size:13px}
+.mact{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(14px);background:var(--ink);color:#fff;padding:9px 20px;border-radius:2px;opacity:0;transition:.25s;z-index:300;pointer-events:none;max-width:90vw;font-size:14px}
+.toast.show{opacity:1;transform:translateX(-50%)}
+input[type=file]{display:none}
+
+@media (max-width:860px){
+  .app{flex-direction:column}
+  .side{width:auto;max-height:36vh;display:flex;overflow:auto}
+  .side .card{min-width:260px;border-bottom:0;border-right:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* handwriting layers (drawn on iPad, shown here) */
+.inkwrap{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.inkwrap.pink{z-index:2000}
+.inkwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.ink-m{opacity:.42;mix-blend-mode:multiply}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">Journal</div>
+  <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
+  <div class="spacer"></div>
+  <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
+  <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
+  <button class="ib" id="btnRedo" title="重做 (Ctrl+Shift+Z)">重做</button>
+  <button class="btn pri sm" id="btnDrive">连接 Google Drive</button>
+  <div class="menuwrap">
+    <button class="ib" id="btnMenu" title="更多">更多</button>
+    <div class="menu" id="menu">
+      <button data-m="png">导出为图片 (PNG)</button>
+      <button data-m="json">导出备份 (.json)</button>
+      <button data-m="import">导入备份</button>
+      <button data-m="focus">专注模式 (F)</button>
+      <button data-m="drive">Drive 设置</button>
+      <button data-m="keys">快捷键</button>
+    </div>
+  </div>
+</header>
+
+<div class="fl fl-top"><button class="fold" id="foldTop" title="收起 / 展开顶栏"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M2 6.5L5 3.5L8 6.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button></div>
+<div class="app">
+  <div class="sidewrap"><aside class="side">
+    <section class="card">
+      <h3>新便签</h3>
+      <div class="pv" id="pv" title="按住拖到右边"></div>
+      <p class="hint">按住便签拖到右边的页面,或点一下直接放入</p>
+      <div class="lab">颜色</div>
+      <div class="row" id="noteSw"></div>
+      <div class="lab">尺寸</div>
+      <div class="seg" id="sizeSeg"></div>
+      <div class="lab">字体</div>
+      <select id="fontSel"></select>
+    </section>
+
+    <section class="card">
+      <h3>便签花纹</h3>
+      <div class="patgrid" id="patGrid"></div>
+      <div class="lab">花纹透明度 <b id="patOpV" style="font-weight:300"></b></div>
+      <input type="range" id="patOp" min="0" max="1" step="0.05">
+      <div class="lab">排列</div>
+      <div class="seg" id="fitSeg"><button data-v="tile">平铺</button><button data-v="cover">铺满</button></div>
+      <div id="patSizeBox"><div class="lab">平铺大小 <b id="patSizeV" style="font-weight:300"></b></div>
+      <input type="range" id="patSize" min="10" max="180" step="2"></div>
+      <div id="toneBox"><div class="lab">内置花纹颜色</div>
+      <div class="seg" id="toneSeg"><button data-v="light">浅</button><button data-v="dark">深</button></div></div>
+    </section>
+
+    <section class="card" style="border-bottom:0">
+      <h3>便签库</h3>
+      <div class="shelf" id="shelf"></div>
+      <button class="btn sm" id="favNow">收藏当前样式</button>
+      <p class="hint">选中页面上的便签后,也可以在上方工具条收藏它的样式</p>
+    </section>
+  </aside>
+  <button class="fold fold-v" id="foldSide" title="收起 / 展开左侧栏"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M2 6.5L5 3.5L8 6.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button></div>
+
+  <main class="stage" id="stage">
+    <div class="tools" id="tools">
+    <div class="dock">
+      <button class="dk" id="dkImg">图片</button>
+      <button class="dk" id="dkStk">贴纸</button>
+      <button class="dk" id="dkTape">胶带</button>
+      <button class="dk" id="dkTxt">文字</button>
+      <button class="dk" id="dkDate">日期</button>
+    </div>
+    <div class="insp" id="insp"></div>
+    </div>
+    <div class="fl fl-tools"><button class="fold" id="foldTools" title="收起 / 展开工具栏"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M2 6.5L5 3.5L8 6.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button></div>
+    <div class="pop" id="pop"></div>
+    <div class="scroller" id="scroller"><div class="wrap" id="wrap"><div class="paper" id="paper"></div></div></div>
+    <div class="fl fl-bottom"><button class="fold" id="foldPage" title="收起 / 展开页面栏"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M2 6.5L5 3.5L8 6.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button></div>
+    <div class="pagebar">
+      <div class="tabs" id="tabs"></div>
+      <div class="zoom">
+        <button class="ib" id="zOut" title="缩小 (Ctrl + −)">−</button><select id="zSel" class="zsel" title="缩放"></select><button class="ib" id="zIn" title="放大 (Ctrl + +)">+</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<input type="file" id="fileImg" accept="image/*" multiple>
+<input type="file" id="filePat" accept="image/*">
+<input type="file" id="fileBg" accept="image/*">
+<input type="file" id="fileImport" accept="application/json,.json">
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Journal · single-file digital journal
+   ===================================================================== */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const PAPER={w:1280,h:860};
+const NAME='journal.json';
+const SCOPE='https://www.googleapis.com/auth/drive.file';
+
+/* ---------- colour helpers ---------- */
+function hex2rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255]}
+function rgb2hex(r,g,b){return'#'+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('')}
+function mix(h,t,a){const[r,g,b]=hex2rgb(h),[r2,g2,b2]=hex2rgb(t);return rgb2hex(r+(r2-r)*a,g+(g2-g)*a,b+(b2-b)*a)}
+const lighten=(h,a)=>mix(h,'#ffffff',a), darken=(h,a)=>mix(h,'#000000',a);
+function lum(h){const[r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b}
+const autoText=h=>lum(h)<.25?'#ffffff':'#3b3250';
+
+/* ---------- constants ---------- */
+const NOTE_COLORS=['#F6E7A1','#F2C9D3','#CFE3B4','#C9C0EE','#B7E3DF','#BCD3F2','#F5CDB0','#E6E2DA','#FFFFFF','#2B2B2B'];
+const PAPER_COLORS=['#FFFFFF','#FAF8F4','#F1F0EC','#E9EEF1','#EFE9E4','#DAD6CE','#1d1d1f'];
+const TAPE_COLORS=['#E8C9CF','#EAD9A0','#BFD8C8','#BCCDE6','#D3C8E8','#E3C4A8'];
+const SIZES={S:{w:150,h:150,fs:16,n:'小'},M:{w:210,h:210,fs:19,n:'中'},L:{w:300,h:300,fs:24,n:'大'},W:{w:300,h:170,fs:20,n:'长条'}};
+const FONTS={
+  serif:{n:'宋体 / Garamond',css:'"EB Garamond",Garamond,"Noto Serif SC","Songti SC","STSong","SimSun",serif',w:300},
+  script:{n:'花体 / Zapfino',css:'Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive',w:400},
+  sans:{n:'黑体 / Helvetica',css:'"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif',w:300}
+};
+const fontOf=k=>FONTS[k]||FONTS.serif;
+const EMOJI={
+  '符号':['✦','✧','✺','❋','✿','❀','☾','☼','♡','❦','❧','※'],
+  '标记':['●','○','◆','◇','■','□','▲','△','✓','✕','＋','—'],
+  '箭头':['→','←','↑','↓','↗','↘','⟶','❯','«','»','〜','…'],
+  '字符':['§','¶','†','№','Ⅰ','Ⅱ','Ⅲ','Ⅳ','&','@','#','*']
+};
+const PATTERNS=[
+  {id:'dots',n:'细点',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='1.3' fill='${c}'/></svg>`},
+  {id:'grid',n:'方格',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M0 .5H24M.5 0V24' stroke='${c}' stroke-width='1' fill='none'/></svg>`},
+  {id:'lines',n:'斜线',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='${c}' stroke-width='1'/></svg>`},
+  {id:'cross',n:'十字',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M12 8V16M8 12H16' stroke='${c}' stroke-width='1' fill='none'/></svg>`},
+  {id:'waves',n:'波纹',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12'><path d='M0 6Q6 0 12 6T24 6' stroke='${c}' stroke-width='1' fill='none'/></svg>`},
+  {id:'rings',n:'圆环',svg:c=>`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='7' stroke='${c}' stroke-width='1' fill='none'/></svg>`}
+];
+const builtinCache={};
+function builtinUrl(id){ // id = b:name:tone
+  if(builtinCache[id])return builtinCache[id];
+  const [,name,tone]=id.split(':'); const P=PATTERNS.find(p=>p.id===name); if(!P)return '';
+  return builtinCache[id]='data:image/svg+xml;utf8,'+encodeURIComponent(P.svg(tone==='dark'?'#2a2a2a':'#ffffff')).replace(/'/g,'%27').replace(/\(/g,'%28').replace(/\)/g,'%29');
+}
+
+/* ---------- state ---------- */
+const DEFAULT_SETTINGS={color:'#F6E7A1',size:'M',font:'serif',pat:null,patTone:'light',patOp:.6,patFit:'tile',patSize:24};
+function newPage(name){return{id:uid(),name,bg:{color:'#FFFFFF',grid:'none',img:null,imgOp:.5},items:[],ink:[]}}
+function newState(){return{v:1,title:'我的手账',updatedAt:0,assets:{},lib:{images:[],patterns:[]},shelf:[],pages:[newPage('第 1 页')],cur:0,settings:{...DEFAULT_SETTINGS}}}
+let state=newState();
+const curPage=()=>state.pages[state.cur];
+function getAsset(id){if(!id)return'';if(id.startsWith('b:'))return builtinUrl(id);return state.assets[id]||''}
+function hydrate(d){
+  const s=newState(); Object.assign(s,d);
+  s.settings={...DEFAULT_SETTINGS,...(d.settings||{})};
+  s.lib={images:[],patterns:[],...(d.lib||{})}; s.assets=d.assets||{}; s.shelf=d.shelf||[];
+  if(!s.pages||!s.pages.length)s.pages=[newPage('第 1 页')];
+  const fk=k=>FONTS[k]?k:'serif';
+  s.settings.font=fk(s.settings.font);
+  s.pages.forEach(p=>{p.ink=p.ink||[];p.items.forEach(i=>{if(i.font)i.font=fk(i.font)})});
+  s.shelf.forEach(o=>{o.font=fk(o.font)});
+  s.cur=clamp(s.cur||0,0,s.pages.length-1); return s;
+}
+function serialize(){
+  const used=new Set(), add=id=>{if(id&&!id.startsWith('b:'))used.add(id)};
+  state.pages.forEach(p=>{add(p.bg.img);p.items.forEach(i=>{add(i.pat);add(i.src)})});
+  state.shelf.forEach(s=>add(s.pat)); state.lib.images.forEach(add); state.lib.patterns.forEach(add); add(state.settings.pat);
+  const assets={}; used.forEach(id=>{if(state.assets[id])assets[id]=state.assets[id]});
+  return{v:1,title:state.title,updatedAt:state.updatedAt,assets,lib:state.lib,shelf:state.shelf,pages:state.pages,cur:state.cur,settings:state.settings};
+}
+
+/* ---------- prefs / local storage (IndexedDB) ---------- */
+const prefs={get(k){try{return localStorage.getItem('mochi:'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('mochi:'+k,v)}catch(e){}}};
+const IDB={db:null,
+  open(){if(this.db)return Promise.resolve(this.db);return new Promise((res,rej)=>{const r=indexedDB.open('mochi-journal',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)})},
+  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+};
+
+/* ---------- status / toast / modal ---------- */
+const local={state:'idle'};
+const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,cb:null};
+function setStatus(){
+  const chip=$('#status'), txt=$('#statusTxt'); let t='',cls='';
+  if(local.state==='saving'){t='保存中…';cls='busy'} else if(local.state==='fail'){t='本机保存失败';cls='bad'} else {t='已保存到本机'}
+  if(drive.connected||drive.state==='expired'){
+    const m={syncing:'Drive 同步中…',synced:'Drive 已同步',error:'Drive 同步失败',expired:'Drive 需要重新连接',idle:'Drive 已连接'};
+    t+=' · '+(m[drive.state]||'Drive 已连接');
+    if(drive.state==='syncing')cls='busy'; if(drive.state==='error'||drive.state==='expired')cls='bad';
+  }
+  chip.className='chip '+cls; txt.textContent=t;
+  const b=$('#btnDrive');
+  if(drive.state==='expired'){b.textContent='重新连接 Drive';b.className='btn pri sm'}
+  else if(drive.connected){b.textContent='Drive 已连接';b.className='btn ok sm'}
+  else{b.textContent='连接 Google Drive';b.className='btn pri sm'}
+}
+let toastT; function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+function modal({title,body,actions}){
+  actions=actions||[{label:'好的',primary:true,value:true}];
+  return new Promise(res=>{
+    const m=document.createElement('div'); m.className='modal';
+    m.innerHTML=`<div class="mbox" role="dialog"><h2></h2><div class="mbody"></div><div class="mact"></div></div>`;
+    $('h2',m).textContent=title; $('.mbody',m).innerHTML=body;
+    actions.forEach(a=>{const b=document.createElement('button');b.className='btn'+(a.primary?' pri':'');b.textContent=a.label;
+      b.onclick=()=>{if(a.onclick&&a.onclick(m)===false)return;m.remove();res(a.value===undefined?true:a.value)};$('.mact',m).appendChild(b)});
+    m.addEventListener('pointerdown',e=>{if(e.target===m){m.remove();res(null)}});
+    document.body.appendChild(m);
+  });
+}
+const askConfirm=(title,msg,ok='确定')=>modal({title,body:`<p>${msg}</p>`,actions:[{label:'取消',value:false},{label:ok,primary:true,value:true}]});
+
+/* ---------- history & saving ---------- */
+const hist={stack:[],i:-1};
+const snap=()=>JSON.stringify({pages:state.pages,cur:state.cur});
+function resetHistory(){hist.stack=[snap()];hist.i=0;updUndo()}
+function updUndo(){$('#btnUndo').disabled=hist.i<=0;$('#btnRedo').disabled=hist.i>=hist.stack.length-1}
+function commit(){
+  const s=snap();
+  if(hist.stack[hist.i]!==s){hist.stack=hist.stack.slice(0,hist.i+1);hist.stack.push(s);if(hist.stack.length>80)hist.stack.shift();hist.i=hist.stack.length-1;updUndo()}
+  markDirty();
+}
+let commitT; const commitSoon=()=>{clearTimeout(commitT);commitT=setTimeout(commit,450)};
+function restore(){const o=JSON.parse(hist.stack[hist.i]);state.pages=o.pages;state.cur=clamp(o.cur,0,o.pages.length-1);selId=null;renderTabs();renderPage();renderInspector();updUndo();markDirty()}
+function undo(){if(hist.i>0){hist.i--;restore()}}
+function redo(){if(hist.i<hist.stack.length-1){hist.i++;restore()}}
+
+let tLocal,tDrive;
+function markDirty(){
+  state.updatedAt=Date.now(); local.state='saving'; setStatus();
+  clearTimeout(tLocal); tLocal=setTimeout(saveLocal,500);
+  if(drive.connected){drive.state='syncing';setStatus();clearTimeout(tDrive);tDrive=setTimeout(saveDrive,2200)}
+}
+async function saveLocal(){
+  try{await IDB.set('state2',JSON.stringify(serialize()));local.state='ok'}catch(e){console.warn(e);local.state='fail'}
+  setStatus();
+}
+function saveNow(){clearTimeout(tLocal);saveLocal();if(drive.connected){clearTimeout(tDrive);saveDrive()}}
+
+/* ---------- Google Drive ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('脚本加载失败'));document.head.appendChild(s)})}
+function ensureGIS(){return window.google?.accounts?.oauth2?Promise.resolve():loadScript('https://accounts.google.com/gsi/client')}
+function initClient(){
+  drive.client=google.accounts.oauth2.initTokenClient({
+    client_id:prefs.get('cid'),scope:SCOPE,
+    callback:r=>{if(r.error){drive.cb?.rej(new Error(r.error));return}drive.token=r.access_token;drive.exp=Date.now()+(r.expires_in||3600)*1000;drive.cb?.res(r)},
+    error_callback:e=>drive.cb?.rej(new Error(e.type||'popup_closed'))
+  });
+}
+function requestToken(prompt){
+  return new Promise((res,rej)=>{
+    if(!drive.client)initClient(); drive.cb={res,rej};
+    const t=setTimeout(()=>rej(new Error('timeout')),prompt===''?12000:180000);
+    const done=f=>v=>{clearTimeout(t);f(v)}; drive.cb={res:done(res),rej:done(rej)};
+    drive.client.requestAccessToken({prompt});
+  });
+}
+async function driveFetch(url,opts={}){
+  if(!drive.token||Date.now()>drive.exp-30000){
+    try{await requestToken('')}catch(e){drive.token=null;throw new Error('auth')}
+  }
+  const r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+drive.token,...(opts.headers||{})}});
+  if(r.status===401){drive.token=null;throw new Error('auth')}
+  if(!r.ok)throw new Error('drive '+r.status+' '+(await r.text()).slice(0,200));
+  return r;
+}
+async function driveFind(){
+  const q=encodeURIComponent(`name='${NAME}' and trashed=false`);
+  const r=await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)`);
+  return (await r.json()).files?.[0]||null;
+}
+const driveRead=async id=>(await driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json();
+async function driveCreate(payload){
+  const b='mochi'+uid(), meta=JSON.stringify({name:NAME,mimeType:'application/json'});
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${b}--`;
+  return (await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();
+}
+const driveUpdate=(id,payload)=>driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:payload});
+
+async function saveDrive(){
+  if(!drive.connected)return;
+  if(drive.saving){drive.again=true;return}
+  drive.saving=true; drive.state='syncing'; setStatus();
+  try{
+    if(!state.updatedAt)state.updatedAt=Date.now();
+    const payload=JSON.stringify(serialize());
+    if(!drive.fileId){const f=await driveFind();drive.fileId=f?f.id:null}
+    if(drive.fileId)await driveUpdate(drive.fileId,payload); else drive.fileId=(await driveCreate(payload)).id;
+    drive.state='synced';
+  }catch(e){console.warn(e);drive.state=e.message==='auth'?'expired':'error'}
+  drive.saving=false;
+  if(drive.again){drive.again=false;saveDrive();return}
+  setStatus();
+}
+async function syncOnConnect(){
+  drive.state='syncing';setStatus();
+  try{
+    const f=await driveFind();
+    if(f){
+      drive.fileId=f.id; const remote=await driveRead(f.id);
+      if((remote.updatedAt||0)>(state.updatedAt||0)){applyLoaded(remote);await saveLocal();toast('已从 Google Drive 载入手账');drive.state='synced'}
+      else await saveDrive();
+    }else{await saveDrive();toast('已在 Drive 里创建 '+NAME)}
+  }catch(e){console.warn(e);drive.state=e.message==='auth'?'expired':'error'}
+  setStatus();
+}
+async function connectDrive(auto){
+  const cid=prefs.get('cid');
+  if(!cid||location.protocol==='file:'){if(!auto)openDriveSetup();return}
+  try{await ensureGIS()}catch(e){if(!auto)toast('没能加载 Google 登录脚本,请检查网络');return}
+  try{
+    await requestToken(auto||prefs.get('granted')?'':'consent');
+    prefs.set('granted','1'); drive.connected=true; await syncOnConnect();
+  }catch(e){
+    console.warn(e); if(!auto)toast('没有连接成功:'+e.message); setStatus();
+  }
+}
+function openDriveSetup(){
+  const isFile=location.protocol==='file:';
+  modal({title:'连接 Google Drive',body:`
+    ${isFile?`<div class="warn">你现在是直接双击打开的文件(<code>file://</code>),Google 登录不支持这种方式。请先用本地服务器或网站托管打开,例如在文件所在文件夹运行 <code>python3 -m http.server 8000</code>,再访问 <code>http://localhost:8000/mochi-journal.html</code>。</div>`:''}
+    <p>手账会自动保存到你自己 Drive 里的 <code>${NAME}</code>。需要一个只属于你的 Google OAuth 客户端 ID(免费,约 5 分钟):</p>
+    <ol>
+      <li>打开 <code>console.cloud.google.com</code>,新建项目,在「API 和服务」里启用 <b>Google Drive API</b></li>
+      <li>「OAuth 同意屏幕」选外部,把你自己的邮箱加进「测试用户」</li>
+      <li>「凭据」→ 创建 <b>OAuth 客户端 ID</b> → 类型选「Web 应用」</li>
+      <li>「已获授权的 JavaScript 来源」填:<code>${location.origin==='null'?'(先用服务器打开本页)':location.origin}</code></li>
+      <li>把生成的客户端 ID 粘贴到下面</li>
+    </ol>
+    <input type="text" id="cidIn" placeholder="xxxxxxxx.apps.googleusercontent.com" value="${prefs.get('cid')||''}">
+    <p style="font-size:12.5px;color:var(--ink2)">只申请 drive.file 权限:这个页面只能读写它自己创建的文件,看不到你 Drive 里的其他内容。</p>`,
+    actions:[{label:'取消',value:false},{label:'保存并连接',primary:true,value:true,onclick:m=>{
+      const v=$('#cidIn',m).value.trim(); if(!v){toast('请先填入客户端 ID');return false}
+      if(v!==prefs.get('cid'))drive.client=null; prefs.set('cid',v);
+    }}]
+  }).then(ok=>{if(ok&&prefs.get('cid')&&!isFile)connectDrive(false)});
+}
+
+/* ---------- images ---------- */
+function fileToAsset(file,maxDim=1200){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();
+    fr.onerror=rej;
+    fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error('图片读取失败'));
+      img.onload=()=>{
+        const s=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight)||1);
+        const w=Math.max(1,Math.round(img.naturalWidth*s)),h=Math.max(1,Math.round(img.naturalHeight*s));
+        const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+        let url=c.toDataURL('image/webp',.88); if(!url.startsWith('data:image/webp'))url=c.toDataURL('image/png');
+        const id='a'+uid(); state.assets[id]=url; res({id,w,h});
+      };img.src=fr.result};
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ---------- item factories ---------- */
+function patRef(S){if(!S.pat)return null;return S.pat.startsWith('b:')?`${S.pat}:${S.patTone}`:S.pat}
+function makeNote(o={}){const S=state.settings,z=SIZES[S.size]||SIZES.M;
+  return{id:uid(),type:'note',x:0,y:0,w:z.w,h:z.h,rot:0,color:S.color,pat:patRef(S),patOp:S.patOp,patFit:S.patFit,patSize:S.patSize,font:S.font,fs:z.fs,tc:null,text:'',...o}}
+const makeEmoji=(ch,o={})=>({id:uid(),type:'emoji',ch,x:0,y:0,w:80,h:80,rot:0,op:1,tc:'#1a1a1a',...o});
+function makeImage(src,nw,nh,o={}){const k=Math.min(1,320/Math.max(nw,nh,1));return{id:uid(),type:'image',src,x:0,y:0,w:Math.round(nw*k),h:Math.round(nh*k),rot:0,frame:'none',op:1,...o}}
+const makeTape=(color,variant,o={})=>({id:uid(),type:'tape',x:0,y:0,w:150,h:36,rot:0,color,variant,op:.9,...o});
+const makeText=(o={})=>({id:uid(),type:'text',x:0,y:0,w:260,h:0,rot:0,text:'',font:'serif',fs:30,tc:'#1a1a1a',style:'plain',...o});
+function tapeBg(c,v){
+  if(v==='stripe')return`repeating-linear-gradient(135deg,${c} 0 8px,${lighten(c,.45)} 8px 16px)`;
+  if(v==='dots')return`radial-gradient(circle,rgba(255,255,255,.75) 1.6px,transparent 2.1px) 0 0/12px 12px,${c}`;
+  return c;
+}
+
+/* ---------- DOM for items ---------- */
+const paper=$('#paper'),wrap=$('#wrap'),scroller=$('#scroller'),insp=$('#insp');
+const elMap=new Map(); let selId=null, zoom=1, zoomFit=true, bgEl=null;
+const findItem=id=>curPage().items.find(i=>i.id===id);
+const sel=()=>selId?findItem(selId):null;
+
+function buildEl(it,bare){
+  const el=document.createElement('div'); el.className='item t-'+it.type; el.dataset.id=it.id;
+  const T={
+    note:'<div class="face"><div class="pat"></div><i class="strip"></i></div><div class="txt"><div class="edit" spellcheck="false"></div></div>',
+    text:'<div class="txt"><div class="edit" spellcheck="false"></div></div>',
+    image:'<div class="frame"><img draggable="false" alt=""></div>',
+    emoji:'<div class="emo"></div>',
+    tape:'<div class="tapebody"></div>'
+  };
+  el.innerHTML=T[it.type]||'';
+  if(!bare)el.insertAdjacentHTML('beforeend','<i class="hd hd-del" title="删除">×</i><i class="hd hd-rot" title="拖动旋转"></i><i class="hd hd-rs" title="拖动缩放"></i>');
+  syncEl(it,el); return el;
+}
+function syncBase(it,el){
+  el.style.left=it.x+'px'; el.style.top=it.y+'px'; el.style.width=it.w+'px';
+  if(it.type!=='text')el.style.height=it.h+'px';
+  el.style.transform=`rotate(${it.rot}deg)`;
+  if(it.type==='note'){
+    el.style.setProperty('--c1',lighten(it.color,.35));el.style.setProperty('--c2',it.color);el.style.setProperty('--c3',darken(it.color,.15));
+    const tx=$('.edit',el); tx.style.color=it.tc||autoText(it.color); tx.style.fontFamily=fontOf(it.font).css; tx.style.fontWeight=fontOf(it.font).w; tx.style.fontSize=it.fs+'px';
+    if(!el.classList.contains('editing')&&tx.textContent!==it.text)tx.textContent=it.text;
+    const pat=$('.pat',el),u=getAsset(it.pat);
+    if(u){pat.style.backgroundImage=`url("${u}")`;pat.style.opacity=it.patOp;
+      if(it.patFit==='tile'){pat.style.backgroundSize=it.patSize+'px';pat.style.backgroundRepeat='repeat';pat.style.backgroundPosition='0 0'}
+      else{pat.style.backgroundSize='cover';pat.style.backgroundRepeat='no-repeat';pat.style.backgroundPosition='center'}
+    }else pat.style.backgroundImage='none';
+  }else if(it.type==='text'){
+    const tx=$('.edit',el); tx.style.color=it.tc; tx.style.fontFamily=fontOf(it.font).css; tx.style.fontWeight=fontOf(it.font).w; tx.style.fontSize=it.fs+'px';
+    el.classList.toggle('stamp',it.style==='stamp');
+    if(!el.classList.contains('editing')&&tx.textContent!==it.text)tx.textContent=it.text;
+  }else if(it.type==='image'){
+    const img=$('img',el); if(img._s!==it.src){img._s=it.src;img.src=getAsset(it.src)}
+    el.dataset.frame=it.frame; el.style.opacity=it.op;
+  }else if(it.type==='emoji'){
+    const e=$('.emo',el); if(e.textContent!==it.ch)e.textContent=it.ch; e.style.fontSize=(it.h*.8)+'px'; e.style.color=it.tc||'#1a1a1a'; el.style.opacity=it.op;
+  }else if(it.type==='tape'){
+    $('.tapebody',el).style.background=tapeBg(it.color,it.variant); el.style.opacity=it.op;
+  }
+}
+function syncEl(it,el){
+  syncBase(it,el);
+  if((it.type==='note'||it.type==='image')&&it.ink&&it.ink.length)itemInkEl(it,el,false);
+}
+function reorder(){curPage().items.forEach((it,i)=>{const el=elMap.get(it.id);if(el)el.style.zIndex=i+1})}
+function markSel(){elMap.forEach((el,id)=>el.classList.toggle('sel',id===selId))}
+function select(id){
+  const ae=document.activeElement; if(ae&&ae.isContentEditable)ae.blur();
+  if(selId===id)return; selId=id; markSel(); renderInspector();
+}
+function paperBg(bg){
+  paper.style.backgroundColor=bg.color; const c=bg.color.toLowerCase()==='#1d1d1f'?'rgba(255,255,255,.14)':'rgba(0,0,0,.12)';
+  let img='none',size='auto';
+  if(bg.grid==='dots'){img=`radial-gradient(circle at 1px 1px,${c} 1.3px,transparent 1.8px)`;size='24px 24px'}
+  else if(bg.grid==='grid'){img=`linear-gradient(${c} 1px,transparent 1px),linear-gradient(90deg,${c} 1px,transparent 1px)`;size='24px 24px'}
+  else if(bg.grid==='lines'){img=`linear-gradient(transparent 31px,${c} 32px)`;size='100% 32px'}
+  paper.style.backgroundImage=img; paper.style.backgroundSize=size;
+  if(bgEl){const u=getAsset(bg.img);bgEl.style.backgroundImage=u?`url("${u}")`:'none';bgEl.style.opacity=bg.imgOp}
+}
+function renderPage(){
+  const p=curPage(); paper.innerHTML=''; elMap.clear();
+  bgEl=document.createElement('div');bgEl.className='bgimg';paper.appendChild(bgEl); paperBg(p.bg);
+  p.items.forEach(it=>{const el=buildEl(it);paper.appendChild(el);elMap.set(it.id,el)});
+  pageI=mkInk(paper,'pink'); sizeInk(pageI,PAPER.w,PAPER.h,inkR()); redrawInk(pageI,p.ink);
+  reorder(); markSel();
+}
+function mount(it){const el=buildEl(it);paper.appendChild(el);elMap.set(it.id,el);reorder();return el}
+
+/* ---------- coordinates / zoom ---------- */
+function toPaper(cx,cy){const r=paper.getBoundingClientRect();return{x:(cx-r.left)/zoom,y:(cy-r.top)/zoom}}
+/* ---------- handwriting (strokes drawn on the iPad version are shown here) ---------- */
+let pageI=null;
+const inkR=()=>zoom>1.3?3:2;
+function mkInk(parent,cls){
+  const w=document.createElement('div'); w.className='inkwrap '+(cls||'');
+  const m=document.createElement('canvas'),p=document.createElement('canvas'); m.className='ink-m'; p.className='ink-p'; w.append(m,p);
+  const hd=parent.querySelector(':scope > .hd'); parent.insertBefore(w,hd||null);
+  return{w,m,p,cm:m.getContext('2d'),cp:p.getContext('2d'),key:'',r:2};
+}
+function sizeInk(I,w,h,r){
+  const key=Math.round(w)+'x'+Math.round(h)+'@'+r; if(I.key===key)return false;
+  I.m.width=I.p.width=Math.max(1,Math.round(w*r)); I.m.height=I.p.height=Math.max(1,Math.round(h*r)); I.key=key; I.r=r; return true;
+}
+const pt3=(s,i)=>[s.pts[i*3],s.pts[i*3+1],s.pts[i*3+2]];
+const strokeW=(s,a,b)=>s.t==='m'?s.w:s.w*(.3+1.2*((a+b)/2));
+const ctxOf=(I,s)=>{const c=s.t==='m'?I.cm:I.cp;c.strokeStyle=c.fillStyle=s.c;c.lineCap='round';c.lineJoin='round';return c};
+function seg(I,s,i){
+  const c=ctxOf(I,s),r=I.r,b=pt3(s,i-1),d=pt3(s,i),a=i>=2?pt3(s,i-2):b;
+  c.lineWidth=strokeW(s,b[2],d[2])*r;
+  c.beginPath();c.moveTo((a[0]+b[0])/2*r,(a[1]+b[1])/2*r);c.quadraticCurveTo(b[0]*r,b[1]*r,(b[0]+d[0])/2*r,(b[1]+d[1])/2*r);c.stroke();
+}
+function tail(I,s){
+  const n=s.pts.length/3; if(n<2)return; const c=ctxOf(I,s),r=I.r,b=pt3(s,n-2),d=pt3(s,n-1);
+  c.lineWidth=strokeW(s,b[2],d[2])*r; c.beginPath();c.moveTo((b[0]+d[0])/2*r,(b[1]+d[1])/2*r);c.lineTo(d[0]*r,d[1]*r);c.stroke();
+}
+function dotAt(I,s){const c=ctxOf(I,s),p=pt3(s,0);c.beginPath();c.arc(p[0]*I.r,p[1]*I.r,Math.max(.6,strokeW(s,p[2],p[2])*I.r/2),0,7);c.fill()}
+function paintStroke(I,s){const n=s.pts.length/3;if(!n)return;if(n===1)return dotAt(I,s);for(let i=1;i<n;i++)seg(I,s,i);tail(I,s)}
+function redrawInk(I,list){if(!I)return;I.cm.clearRect(0,0,I.m.width,I.m.height);I.cp.clearRect(0,0,I.p.width,I.p.height);(list||[]).forEach(s=>paintStroke(I,s))}
+function itemInkEl(it,el,create){
+  if(!el._I){if(!create&&!(it.ink&&it.ink.length))return null;el._I=mkInk(el)}
+  const I=el._I; if(sizeInk(I,it.w,it.h,inkR()))redrawInk(I,it.ink); return I;
+}
+function refreshInkRes(){
+  if(!pageI)return; const r=inkR();
+  if(sizeInk(pageI,PAPER.w,PAPER.h,r))redrawInk(pageI,curPage().ink);
+  elMap.forEach((el,id)=>{const it=findItem(id);if(it&&el._I&&sizeInk(el._I,it.w,it.h,r))redrawInk(el._I,it.ink)});
+}
+
+const ZSTEPS=[.25,.33,.5,.67,.75,.9,1,1.25,1.5,2,3,4];
+function setZoom(z,fit=false,anchor){
+  const r=scroller.getBoundingClientRect(),ax=anchor?anchor.x:r.left+r.width/2,ay=anchor?anchor.y:r.top+r.height/2;
+  const p=toPaper(ax,ay);               // paper point under the anchor, before zooming
+  zoom=clamp(z,.1,4);zoomFit=fit;
+  paper.style.setProperty('--z',zoom);paper.style.transform=`scale(${zoom})`;
+  wrap.style.width=PAPER.w*zoom+'px';wrap.style.height=PAPER.h*zoom+'px';
+  if(!fit&&isFinite(p.x)){const pr=paper.getBoundingClientRect();scroller.scrollLeft+=pr.left+p.x*zoom-ax;scroller.scrollTop+=pr.top+p.y*zoom-ay}
+  updZoomUi();refreshInkRes();
+}
+function updZoomUi(){
+  const el=$('#zSel'),pct=Math.round(zoom*100),m=ZSTEPS.find(v=>Math.abs(v-zoom)<.005);
+  let h=`<option value="fit">适应页面${zoomFit?' · '+pct+'%':''}</option><option value="fitw">适应宽度</option>`;
+  if(!zoomFit&&!m)h+=`<option value="cur">${pct}%</option>`;
+  ZSTEPS.forEach(v=>{h+=`<option value="${v}">${Math.round(v*100)}%</option>`});
+  el.innerHTML=h; el.value=zoomFit?'fit':(m?String(m):'cur');
+}
+const fitZoom=()=>clamp(Math.min((scroller.clientWidth-64)/PAPER.w,(scroller.clientHeight-64)/PAPER.h),.1,1.5);
+const fitWidth=()=>clamp((scroller.clientWidth-64)/PAPER.w,.1,4);
+function stepZoom(dir,anchor){
+  const z=zoom; const n=dir>0?(ZSTEPS.find(v=>v>z*1.01)||ZSTEPS[ZSTEPS.length-1]):([...ZSTEPS].reverse().find(v=>v<z/1.01)||ZSTEPS[0]);
+  setZoom(n,false,anchor);
+}
+new ResizeObserver(()=>{if(zoomFit)setZoom(fitZoom(),true)}).observe(scroller);
+$('#zIn').onclick=()=>stepZoom(1);$('#zOut').onclick=()=>stepZoom(-1);
+$('#zSel').addEventListener('change',e=>{
+  const v=e.target.value;
+  if(v==='fit')setZoom(fitZoom(),true); else if(v==='fitw')setZoom(fitWidth(),false); else if(v!=='cur')setZoom(+v,false);
+  e.target.blur();
+});
+let wheelT=0;
+scroller.addEventListener('wheel',e=>{
+  if(!(e.ctrlKey||e.metaKey))return; e.preventDefault();
+  const now=performance.now(); if(now-wheelT<170)return; wheelT=now;     // one step per notch / pinch burst
+  stepZoom(e.deltaY<0?1:-1,{x:e.clientX,y:e.clientY});
+},{passive:false});
+
+/* ---------- collapsible chrome ---------- */
+const FOLDS={top:'hide-top',side:'hide-side',tools:'hide-tools',page:'hide-page'};
+function saveFolds(){const o={};for(const k in FOLDS)o[k]=document.body.classList.contains(FOLDS[k]);prefs.set('folds',JSON.stringify(o))}
+function loadFolds(){try{const o=JSON.parse(prefs.get('folds')||'{}');for(const k in FOLDS)document.body.classList.toggle(FOLDS[k],!!o[k])}catch(e){}}
+function toggleFold(k,force){document.body.classList.toggle(FOLDS[k],force);if(k==='tools')closePop();saveFolds()}
+function toggleFocus(){const anyShown=Object.values(FOLDS).some(c=>!document.body.classList.contains(c));Object.keys(FOLDS).forEach(k=>toggleFold(k,anyShown));toast(anyShown?'专注模式:按 F 退出':'已显示全部工具栏')}
+$('#foldTop').onclick=()=>toggleFold('top');$('#foldSide').onclick=()=>toggleFold('side');
+$('#foldTools').onclick=()=>toggleFold('tools');$('#foldPage').onclick=()=>toggleFold('page');
+loadFolds();
+
+/* ---------- add / delete / arrange ---------- */
+function clampPos(it){it.x=clamp(it.x,-it.w*.6,PAPER.w-it.w*.4);it.y=clamp(it.y,-(it.h||40)*.6,PAPER.h-(it.h||40)*.4)}
+function placeItem(it,edit){
+  clampPos(it); curPage().items.push(it); mount(it); selId=null; select(it.id); commit();
+  if(edit&&(it.type==='note'||it.type==='text'))requestAnimationFrame(()=>startEdit(it));
+}
+function deleteItem(id){
+  const p=curPage(),i=p.items.findIndex(x=>x.id===id); if(i<0)return;
+  p.items.splice(i,1); elMap.get(id)?.remove(); elMap.delete(id); selId=null; renderInspector(); commit();
+}
+function dupItem(it){const c=JSON.parse(JSON.stringify(it));c.id=uid();c.x+=26;c.y+=26;placeItem(c,false)}
+function moveLayer(it,dir){
+  const a=curPage().items,i=a.indexOf(it),j=clamp(i+dir,0,a.length-1); if(i===j)return;
+  a.splice(i,1);a.splice(j,0,it);reorder();commit();
+}
+function viewCenter(){
+  const r=scroller.getBoundingClientRect(); const p=toPaper(r.left+r.width/2,r.top+r.height/2);
+  return{x:clamp(p.x,160,PAPER.w-160),y:clamp(p.y,160,PAPER.h-160)};
+}
+
+/* drag from a palette (sidebar / popover) onto the paper; a plain click drops it in the middle */
+function insideScroller(ev){const r=scroller.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom}
+function paletteDrag(e,make){
+  if(e.button>0)return; e.preventDefault();
+  const sx=e.clientX,sy=e.clientY,proto=make(); let moved=false,ghost=null;
+  const mv=ev=>{
+    if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){
+      moved=true; ghost=buildEl(proto,true); ghost.classList.add('ghost'); document.body.appendChild(ghost);
+    }
+    if(ghost){
+      const h=proto.type==='text'?ghost.offsetHeight:proto.h;
+      ghost.style.left=(ev.clientX-proto.w/2)+'px'; ghost.style.top=(ev.clientY-h/2)+'px';
+      ghost.style.transform=`scale(${zoom}) rotate(${proto.rot}deg)`; scroller.classList.toggle('over',insideScroller(ev));
+    }
+  };
+  const up=ev=>{
+    window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    ghost?.remove();scroller.classList.remove('over');
+    if(moved){
+      if(ev.type==='pointercancel'||!insideScroller(ev))return;
+      const p=toPaper(ev.clientX,ev.clientY),h=proto.type==='text'?40:proto.h; proto.x=p.x-proto.w/2; proto.y=p.y-h/2;
+    }else{
+      const c=viewCenter(),h=proto.type==='text'?40:proto.h; proto.x=c.x-proto.w/2+rnd(-40,40); proto.y=c.y-h/2+rnd(-30,30);
+    }
+    placeItem(proto,true);
+  };
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+
+/* ---------- editing text ---------- */
+function startEdit(it){
+  const el=elMap.get(it.id); if(!el||el.classList.contains('editing'))return;
+  const ed=$('.edit',el); el.classList.add('editing'); ed.contentEditable='true'; ed.focus();
+  const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
+function endEdit(el){
+  const it=findItem(el.dataset.id),ed=$('.edit',el); el.classList.remove('editing'); ed.contentEditable='false';
+  if(!it)return; const t=ed.innerText.replace(/\n$/,'');
+  if(t!==it.text){it.text=t;commit()}
+}
+paper.addEventListener('focusout',e=>{const el=e.target.closest?.('.item.editing');if(el)endEdit(el)});
+paper.addEventListener('input',e=>{const el=e.target.closest?.('.item.editing');if(!el)return;const it=findItem(el.dataset.id);if(it){it.text=e.target.innerText.replace(/\n$/,'');markDirty()}});
+paper.addEventListener('paste',e=>{if(e.target.closest?.('.item.editing')){e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text'))}});
+paper.addEventListener('dblclick',e=>{const el=e.target.closest('.item');if(!el)return;const it=findItem(el.dataset.id);if(it&&(it.type==='note'||it.type==='text')){select(it.id);startEdit(it)}});
+
+/* ---------- move / resize / rotate ---------- */
+function trackPointer(mv,done){
+  const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);done&&done(ev)};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+paper.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  const el=e.target.closest('.item'); if(!el){select(null);return}
+  const it=findItem(el.dataset.id); if(!it)return;
+  const hd=e.target.closest('.hd');
+  if(hd&&el.classList.contains('sel')){
+    e.preventDefault();
+    if(hd.classList.contains('hd-del')){deleteItem(it.id);return}
+    if(hd.classList.contains('hd-rs'))startResize(e,it,el); else startRotate(e,it,el);
+    return;
+  }
+  if(el.classList.contains('editing'))return;
+  e.preventDefault(); select(it.id);
+  const sx=e.clientX,sy=e.clientY,x0=it.x,y0=it.y; let moved=false;
+  trackPointer(ev=>{
+    if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<3)return; moved=true;
+    it.x=x0+(ev.clientX-sx)/zoom; it.y=y0+(ev.clientY-sy)/zoom; clampPos(it); syncEl(it,el);
+  },()=>{if(moved)commit()});
+});
+function startResize(e,it,el){
+  const sx=e.clientX,sy=e.clientY,w0=it.w,h0=it.h,x0=it.x,y0=it.y,fs0=it.fs;
+  const th=it.rot*Math.PI/180,cos=Math.cos(th),sin=Math.sin(th),ratio=w0/(h0||1);
+  const hm0=it.type==='text'?el.offsetHeight:h0;
+  trackPointer(ev=>{
+    const dx=(ev.clientX-sx)/zoom,dy=(ev.clientY-sy)/zoom,lx=dx*cos+dy*sin,ly=-dx*sin+dy*cos;
+    let w=Math.max(28,w0+lx),h=Math.max(20,h0+ly);
+    if(it.type==='image'||it.type==='emoji'){const s=Math.max(w/w0,h/h0);w=Math.max(28,w0*s);h=w/ratio}
+    if(it.type==='text'){w=Math.max(70,w0+lx);it.fs=Math.round(clamp(fs0*w/w0,10,180))}
+    it.w=w; if(it.type!=='text')it.h=h; syncEl(it,el);
+    const hh=it.type==='text'?el.offsetHeight:h, dw=w-w0, dh=hh-hm0;
+    const cx=x0+w0/2+(dw/2*cos-dh/2*sin), cy=y0+hm0/2+(dw/2*sin+dh/2*cos);
+    it.x=cx-w/2; it.y=cy-hh/2; syncEl(it,el);
+  },()=>commit());
+}
+function startRotate(e,it,el){
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const a0=Math.atan2(e.clientY-cy,e.clientX-cx),rot0=it.rot;
+  trackPointer(ev=>{
+    let rot=rot0+(Math.atan2(ev.clientY-cy,ev.clientX-cx)-a0)*180/Math.PI;
+    if(ev.shiftKey)rot=Math.round(rot/15)*15;
+    else{const m=((rot%90)+90)%90; if(m<3||m>87)rot=Math.round(rot/90)*90}
+    it.rot=Math.round(rot*10)/10; syncEl(it,el);
+  },()=>commit());
+}
+
+/* ---------- inspector ---------- */
+const optList=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+function sws(list,cur,key,scope=''){return list.map(c=>`<button class="sw${c.toLowerCase()===String(cur).toLowerCase()?' on':''}" style="background:${c}" data-set="${key}" ${scope?`data-scope="${scope}"`:''} data-val="${c}" aria-label="${c}"></button>`).join('')}
+function segBtns(opts,cur,key,scope=''){return`<div class="seg">${opts.map(([v,n])=>`<button class="${cur===v?'on':''}" data-set="${key}" ${scope?`data-scope="${scope}"`:''} data-val="${v}">${n}</button>`).join('')}</div>`}
+const COMMON=`<span class="sep"></span><button class="ib" data-act="dup" title="复制 (Ctrl+D)">复制</button><button class="ib" data-act="up" title="上移一层">上移</button><button class="ib" data-act="down" title="下移一层">下移</button><button class="ib" data-act="del" title="删除 (Delete)">删除</button>`;
+function fontSelect(cur){return`<select data-set="font">${Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v.n}</option>`).join('')}</select>`}
+function renderInspector(){
+  const it=sel(),p=curPage(); let h='';
+  if(!it){
+    h=`<span class="tag">页面</span><div class="g"><b>纸色</b>${sws(PAPER_COLORS,p.bg.color,'color','page')}<input type="color" data-set="color" data-scope="page" value="${p.bg.color}"></div>
+    <span class="sep"></span><div class="g"><b>纹理</b>${segBtns([['none','空白'],['dots','点阵'],['grid','方格'],['lines','横线']],p.bg.grid,'grid','page')}</div>
+    <span class="sep"></span><div class="g"><b>背景图</b><button class="btn sm" data-act="bgimg">上传</button>${p.bg.img?`<button class="btn sm" data-act="bgclear">移除</button><input type="range" min="0.05" max="1" step="0.05" value="${p.bg.imgOp}" data-set="imgOp" data-scope="page" data-num="1" title="背景图透明度">`:''}</div>`;
+  }else if(it.type==='note'){
+    h=`<span class="tag">便签</span><div class="g">${sws(NOTE_COLORS,it.color,'color')}<input type="color" data-set="color" value="${it.color}"></div>
+    <span class="sep"></span><div class="g"><b>字体</b>${fontSelect(it.font)}<button class="ib" data-act="fs-" title="字号减小">A−</button><button class="ib" data-act="fs+" title="字号增大">A+</button><input type="color" data-set="tc" value="${it.tc||autoText(it.color)}" title="文字颜色"></div>
+    ${it.pat?`<span class="sep"></span><div class="g"><b>花纹</b><input type="range" min="0" max="1" step="0.05" value="${it.patOp}" data-set="patOp" data-num="1"></div>`:''}
+    <button class="ib" data-act="fav" title="收藏样式到便签库">收藏</button>${COMMON}`;
+  }else if(it.type==='image'){
+    h=`<span class="tag">图片</span><div class="g"><b>边框</b>${segBtns([['none','无'],['sticker','白描边'],['polaroid','相纸'],['round','圆角'],['circle','圆形']],it.frame,'frame')}</div>
+    <span class="sep"></span><div class="g"><b>透明度</b><input type="range" min="0.1" max="1" step="0.05" value="${it.op}" data-set="op" data-num="1"></div>${COMMON}`;
+  }else if(it.type==='emoji'){
+    h=`<span class="tag">贴纸</span><div class="g"><b>颜色</b><input type="color" data-set="tc" value="${it.tc||'#1a1a1a'}"></div><span class="sep"></span><div class="g"><b>透明度</b><input type="range" min="0.1" max="1" step="0.05" value="${it.op}" data-set="op" data-num="1"></div>${COMMON}`;
+  }else if(it.type==='tape'){
+    h=`<span class="tag">胶带</span><div class="g">${sws(TAPE_COLORS,it.color,'color')}<input type="color" data-set="color" value="${it.color}"></div>
+    <span class="sep"></span><div class="g">${segBtns([['plain','纯色'],['stripe','条纹'],['dots','点点']],it.variant,'variant')}</div>${COMMON}`;
+  }else if(it.type==='text'){
+    h=`<span class="tag">文字</span><div class="g">${fontSelect(it.font)}<button class="ib" data-act="fs-" title="字号减小">A−</button><button class="ib" data-act="fs+" title="字号增大">A+</button><input type="color" data-set="tc" value="${it.tc}" title="文字颜色"></div>
+    <span class="sep"></span><div class="g">${segBtns([['plain','普通'],['stamp','方框']],it.style,'style')}</div>${COMMON}`;
+  }
+  insp.innerHTML=h;
+}
+function applyProp(scope,k,v){
+  if(scope==='page'){curPage().bg[k]=v;paperBg(curPage().bg);return}
+  const it=sel(); if(!it)return; it[k]=v; const el=elMap.get(it.id);
+  if(el)syncEl(it,el);
+}
+insp.addEventListener('input',e=>{
+  const t=e.target; if(!t.dataset.set)return;
+  applyProp(t.dataset.scope,t.dataset.set,t.dataset.num?+t.value:t.value);
+});
+insp.addEventListener('change',e=>{
+  const t=e.target; if(!t.dataset.set)return;
+  applyProp(t.dataset.scope,t.dataset.set,t.dataset.num?+t.value:t.value); commit();
+  if(t.tagName==='SELECT'){/* keep */}
+});
+insp.addEventListener('click',e=>{
+  const s=e.target.closest('button[data-set]');
+  if(s){applyProp(s.dataset.scope,s.dataset.set,s.dataset.val);commit();renderInspector();return}
+  const a=e.target.closest('[data-act]'); if(!a)return; const it=sel(),act=a.dataset.act;
+  if(act==='bgimg')return $('#fileBg').click();
+  if(act==='bgclear'){curPage().bg.img=null;paperBg(curPage().bg);commit();return renderInspector()}
+  if(!it)return;
+  if(act==='del')deleteItem(it.id);
+  else if(act==='dup')dupItem(it);
+  else if(act==='up')moveLayer(it,1);
+  else if(act==='down')moveLayer(it,-1);
+  else if(act==='fs+'||act==='fs-'){it.fs=clamp(it.fs+(act==='fs+'?2:-2),9,160);syncEl(it,elMap.get(it.id));commitSoon()}
+  else if(act==='fav'){addShelf({color:it.color,pat:it.pat,patOp:it.patOp,patFit:it.patFit,patSize:it.patSize,font:it.font,fs:it.fs,w:it.w,h:it.h});toast('已收藏到便签库')}
+});
+
+/* ---------- sidebar ---------- */
+const S=()=>state.settings;
+function renderSide(){
+  const s=S();
+  $('#noteSw').innerHTML=sws(NOTE_COLORS,s.color,'color')+`<input type="color" id="noteCustom" value="${s.color}" title="自选颜色">`;
+  $('#sizeSeg').innerHTML=Object.entries(SIZES).map(([k,v])=>`<button class="${s.size===k?'on':''}" data-v="${k}">${v.n}</button>`).join('');
+  $('#fontSel').innerHTML=Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${s.font===k?' selected':''}>${v.n}</option>`).join('');
+  // patterns
+  let g=`<button class="pt${!s.pat?' on':''}" data-pat="" title="无花纹">无</button>`;
+  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${s.patTone}`);
+    g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="${p.n}" style='background-color:${s.color};background-image:url("${u}");background-size:22px'></button>`});
+  state.lib.patterns.forEach(id=>{g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="我的花纹" style='background-image:url("${getAsset(id)}");background-size:cover'><i class="rm" data-rmpat="${id}">×</i></button>`});
+  g+=`<button class="pt up" id="patUp" title="上传图片作为花纹">＋</button>`;
+  $('#patGrid').innerHTML=g;
+  const has=!!s.pat, isB=has&&s.pat.startsWith('b:');
+  $('#patOp').value=s.patOp;$('#patOp').disabled=!has;$('#patOpV').textContent=Math.round(s.patOp*100)+'%';
+  $('#patSize').value=s.patSize;$('#patSizeV').textContent=s.patSize+'px';
+  $('#patSizeBox').style.display=has&&s.patFit==='tile'?'':'none';
+  $('#toneBox').style.display=isB?'':'none';
+  $$('#fitSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patFit));
+  $$('#toneSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patTone));
+  renderPreview(); renderShelf();
+}
+function miniEl(it,mw,mh){
+  const el=buildEl(it,true),sc=Math.min(mw/it.w,mh/it.h),w=document.createElement('div');
+  w.className='mini';w.style.width=it.w*sc+'px';w.style.height=it.h*sc+'px';
+  el.style.left=el.style.top='0';el.style.transform=`scale(${sc})`;el.style.transformOrigin='0 0';w.appendChild(el);return w;
+}
+function renderPreview(){
+  const pv=$('#pv'); pv.innerHTML='';
+  const it=makeNote({rot:0,text:'拖到右边'}); const m=miniEl(it,170,170); pv.appendChild(m);
+  m.addEventListener('pointerdown',e=>paletteDrag(e,()=>makeNote()));
+}
+function addShelf(o){state.shelf.unshift(o);if(state.shelf.length>30)state.shelf.pop();renderShelf();markDirty()}
+function renderShelf(){
+  const sh=$('#shelf'); sh.innerHTML='';
+  state.shelf.forEach((o,i)=>{
+    const d=document.createElement('div'); d.className='shelfi';
+    const m=miniEl(makeNote({...o,rot:0}),64,64); d.appendChild(m);
+    const x=document.createElement('i');x.className='rm';x.textContent='×';x.title='移出便签库';
+    x.addEventListener('pointerdown',e=>e.stopPropagation());
+    x.onclick=()=>{state.shelf.splice(i,1);renderShelf();markDirty()}; d.appendChild(x);
+    m.addEventListener('pointerdown',e=>paletteDrag(e,()=>makeNote({...o})));
+    sh.appendChild(d);
+  });
+}
+const set=(k,v,full=true)=>{S()[k]=v;full?renderSide():renderPreview();markDirty()};
+$('#noteSw').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b)set('color',b.dataset.val)});
+$('#noteSw').addEventListener('input',e=>{if(e.target.id==='noteCustom'){S().color=e.target.value;renderPreview();markDirty()}});
+$('#noteSw').addEventListener('change',e=>{if(e.target.id==='noteCustom')renderSide()});
+$('#sizeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('size',b.dataset.v)});
+$('#fontSel').addEventListener('change',e=>set('font',e.target.value));
+$('#patGrid').addEventListener('click',e=>{
+  const rm=e.target.closest('[data-rmpat]');
+  if(rm){const id=rm.dataset.rmpat;state.lib.patterns=state.lib.patterns.filter(x=>x!==id);if(S().pat===id)S().pat=null;renderSide();markDirty();return}
+  if(e.target.closest('#patUp'))return $('#filePat').click();
+  const b=e.target.closest('[data-pat]'); if(b)set('pat',b.dataset.pat||null);
+});
+$('#patOp').addEventListener('input',e=>{set('patOp',+e.target.value,false);$('#patOpV').textContent=Math.round(S().patOp*100)+'%'});
+$('#patSize').addEventListener('input',e=>{set('patSize',+e.target.value,false);$('#patSizeV').textContent=S().patSize+'px'});
+$('#fitSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patFit',b.dataset.v)});
+$('#toneSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patTone',b.dataset.v)});
+$('#favNow').onclick=()=>{const n=makeNote();addShelf({color:n.color,pat:n.pat,patOp:n.patOp,patFit:n.patFit,patSize:n.patSize,font:n.font,fs:n.fs,w:n.w,h:n.h});toast('已收藏到便签库')};
+$('#filePat').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f)return;
+  try{const a=await fileToAsset(f,600);state.lib.patterns.push(a.id);S().pat=a.id;S().patFit='cover';renderSide();markDirty();toast('花纹已添加')}catch(err){toast('这张图片读不了,换一张试试')}
+});
+
+/* ---------- dock & popover ---------- */
+const pop=$('#pop'); let popKind=null;
+function closePop(){pop.classList.remove('open');popKind=null;$$('.dk').forEach(b=>b.classList.remove('on'))}
+function openPop(kind,btn){
+  if(popKind===kind)return closePop(); closePop(); popKind=kind; btn.classList.add('on'); renderPop(); pop.classList.add('open');
+}
+function renderPop(){
+  if(popKind==='stk'){
+    let h=Object.entries(EMOJI).map(([g,l])=>`<h4>${g}</h4><div class="tiles">${l.map(c=>`<button class="tile" data-emoji="${c}" aria-label="${c}">${c}</button>`).join('')}</div>`).join('');
+    h+=`<h4>我的图片</h4><div class="tiles">${state.lib.images.map(id=>`<div class="tile img" data-img="${id}"><img src="${getAsset(id)}" alt=""><i class="rm" data-rmimg="${id}">×</i></div>`).join('')}<button class="tile up" data-up="1" title="上传图片或透明 PNG 贴纸">＋</button></div>`;
+    pop.innerHTML=h;
+  }else if(popKind==='tape'){
+    const v=['plain','stripe','dots'];
+    pop.innerHTML=`<h4>胶带</h4><div class="tiles">${v.map(k=>TAPE_COLORS.map(c=>`<button class="tilet" data-tape="${c}|${k}" aria-label="胶带"><span class="tp" style="background:${tapeBg(c,k)}"></span></button>`).join('')).join('')}</div><p class="hint">拖到便签或照片的边角,像贴上去一样</p>`;
+  }
+}
+pop.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.rm'))return;
+  const em=e.target.closest('[data-emoji]'); if(em)return paletteDrag(e,()=>makeEmoji(em.dataset.emoji));
+  const im=e.target.closest('[data-img]'); if(im){const i=$('img',im);return paletteDrag(e,()=>makeImage(im.dataset.img,i.naturalWidth||200,i.naturalHeight||200))}
+  const tp=e.target.closest('[data-tape]'); if(tp){const[c,v]=tp.dataset.tape.split('|');return paletteDrag(e,()=>makeTape(c,v))}
+});
+pop.addEventListener('click',e=>{
+  const rm=e.target.closest('[data-rmimg]'); if(rm){state.lib.images=state.lib.images.filter(x=>x!==rm.dataset.rmimg);renderPop();markDirty();return}
+  if(e.target.closest('[data-up]'))$('#fileImg').click();
+});
+document.addEventListener('pointerdown',e=>{if(popKind&&!e.target.closest('#pop,.dk'))closePop();if(!e.target.closest('.menuwrap'))$('#menu').classList.remove('open')},true);
+$('#dkImg').onclick=()=>{closePop();$('#fileImg').click()};
+$('#dkStk').onclick=e=>openPop('stk',e.currentTarget);
+$('#dkTape').onclick=e=>openPop('tape',e.currentTarget);
+$('#dkTxt').addEventListener('pointerdown',e=>paletteDrag(e,()=>makeText()));
+$('#dkDate').addEventListener('pointerdown',e=>paletteDrag(e,()=>{
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return makeText({text:`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]}`,style:'stamp',fs:20,w:230,tc:'#1a1a1a',rot:0,font:'serif'});
+}));
+$('#fileImg').addEventListener('change',async e=>{
+  const fs=[...e.target.files]; e.target.value=''; let n=0;
+  for(const f of fs){
+    try{const a=await fileToAsset(f,1400);state.lib.images.unshift(a.id);const it=makeImage(a.id,a.w,a.h);const c=viewCenter();
+      it.x=c.x-it.w/2+rnd(-50,50)+n*24;it.y=c.y-it.h/2+rnd(-40,40)+n*24;n++;placeItem(it,false)}
+    catch(err){toast('有张图片读不了:'+f.name)}
+  }
+  if(popKind==='stk')renderPop();
+});
+$('#fileBg').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const a=await fileToAsset(f,1800);curPage().bg.img=a.id;paperBg(curPage().bg);commit();renderInspector()}catch(err){toast('这张图片读不了,换一张试试')}
+});
+// drop image files straight from the desktop
+scroller.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+scroller.addEventListener('drop',async e=>{
+  const fs=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')); if(!fs.length)return; e.preventDefault();
+  const p0=toPaper(e.clientX,e.clientY); let n=0;
+  for(const f of fs){try{const a=await fileToAsset(f,1400);state.lib.images.unshift(a.id);const it=makeImage(a.id,a.w,a.h);it.x=p0.x-it.w/2+n*24;it.y=p0.y-it.h/2+n*24;n++;placeItem(it,false)}catch(err){toast('有张图片读不了')}}
+});
+
+/* ---------- pages ---------- */
+function renderTabs(){
+  const t=$('#tabs'); t.innerHTML='';
+  state.pages.forEach((p,i)=>{
+    const b=document.createElement('button'); b.className='tab'+(i===state.cur?' on':''); b.textContent=p.name; b.title='双击重命名';
+    b.onclick=()=>gotoPage(i); b.ondblclick=()=>renameTab(i,b);
+    if(i===state.cur&&state.pages.length>1){const x=document.createElement('i');x.textContent='×';x.title='删除这一页';x.onclick=ev=>{ev.stopPropagation();delPage(i)};b.appendChild(x)}
+    t.appendChild(b);
+  });
+  const a=document.createElement('button');a.className='tab';a.textContent='＋ 新的一页';a.onclick=addPage;t.appendChild(a);
+  $('.tab.on',t)?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function gotoPage(i){if(i===state.cur)return;closePop();select(null);state.cur=i;renderTabs();renderPage();renderInspector();markDirty()}
+function addPage(){select(null);state.pages.push(newPage(`第 ${state.pages.length+1} 页`));state.cur=state.pages.length-1;renderTabs();renderPage();renderInspector();commit()}
+async function delPage(i){
+  if(!await askConfirm('删除这一页?',`「${state.pages[i].name}」和上面的所有内容会被删除,可以用撤销找回。`,'删除'))return;
+  select(null);state.pages.splice(i,1);state.cur=clamp(state.cur,0,state.pages.length-1);renderTabs();renderPage();renderInspector();commit();
+}
+function renameTab(i,b){
+  const inp=document.createElement('input');inp.value=state.pages[i].name;inp.maxLength=14;b.textContent='';b.appendChild(inp);inp.focus();inp.select();
+  const fin=()=>{state.pages[i].name=inp.value.trim()||state.pages[i].name;renderTabs();commit()};
+  inp.onblur=fin;inp.onkeydown=e=>{if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=state.pages[i].name;inp.blur()}};
+  inp.onclick=e=>e.stopPropagation();
+}
+$('#jTitle').addEventListener('input',e=>{state.title=e.target.value;markDirty();document.title=(state.title||'手账')+' · Journal'});
+
+/* ---------- menu: export / import ---------- */
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function exportPNG(){
+  try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js')}catch(e){return toast('导出图片需要联网加载一个小组件')}
+  select(null);closePop();const z=zoom,f=zoomFit;setZoom(1);toast('正在生成图片…');
+  await new Promise(r=>setTimeout(r,120));
+  try{const c=await html2canvas(paper,{scale:2,backgroundColor:null,useCORS:true});
+    c.toBlob(b=>{download(b,`${state.title||'手账'}-${curPage().name}.png`)});
+  }catch(e){toast('导出失败了')}
+  setZoom(z,f);
+}
+$('#btnMenu').onclick=()=>$('#menu').classList.toggle('open');
+$('#menu').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;$('#menu').classList.remove('open');
+  const m=b.dataset.m;
+  if(m==='png')exportPNG();
+  else if(m==='json')download(new Blob([JSON.stringify(serialize())],{type:'application/json'}),`${state.title||'手账'}-备份.json`);
+  else if(m==='import')$('#fileImport').click();
+  else if(m==='focus')toggleFocus();
+  else if(m==='drive')openDriveSetup();
+  else if(m==='keys')modal({title:'快捷键',body:`<p><kbd>Delete</kbd> 删除选中 &nbsp; <kbd>Enter</kbd> 编辑文字 &nbsp; <kbd>Esc</kbd> 取消选中<br>
+    <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> 撤销 &nbsp; <kbd>Shift</kbd>+<kbd>Z</kbd> 重做 &nbsp; <kbd>Ctrl</kbd>+<kbd>D</kbd> 复制<br>
+    方向键 微调位置(加 <kbd>Shift</kbd> 移动更多) &nbsp; <kbd>[</kbd> <kbd>]</kbd> 旋转<br>
+    旋转时按住 <kbd>Shift</kbd> 每 15° 吸附 &nbsp; <kbd>Ctrl</kbd>+<kbd>＋</kbd>/<kbd>−</kbd> 分档缩放 &nbsp; <kbd>Ctrl</kbd>+<kbd>0</kbd> 适应页面 &nbsp; <kbd>F</kbd> 专注模式(收起所有工具栏)<br>
+    <kbd>Ctrl</kbd>+滚轮 缩放(每格一档) &nbsp; <kbd>Ctrl</kbd>+<kbd>S</kbd> 立即保存<br>
+    也可以把电脑里的图片直接拖进手账页。</p>`});
+});
+$('#fileImport').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d.pages)throw 0;
+    if(!await askConfirm('导入备份?','当前手账会被这份备份替换。','导入'))return;
+    d.updatedAt=Date.now();applyLoaded(d);markDirty();toast('备份已导入')}
+  catch(err){toast('这不是有效的手账备份文件')}
+});
+$('#btnDrive').onclick=()=>{if(drive.connected&&drive.state!=='expired'){saveNow();toast('已立即同步到 Drive')}else connectDrive(false)};
+$('#btnUndo').onclick=undo;$('#btnRedo').onclick=redo;
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  const ae=document.activeElement,typing=ae&&(ae.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='range'&&ae.type!=='color'||ae.tagName==='SELECT');
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(mod&&k==='s'){e.preventDefault();saveNow();toast('已保存');return}
+  if(typing){if(e.key==='Escape'&&ae.isContentEditable)ae.blur();return}
+  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
+  if(mod&&k==='y'){e.preventDefault();redo();return}
+  if(document.querySelector('.modal'))return;
+  if(mod&&(e.key==='='||e.key==='+')){e.preventDefault();stepZoom(1);return}
+  if(mod&&(e.key==='-'||e.key==='_')){e.preventDefault();stepZoom(-1);return}
+  if(mod&&e.key==='0'){e.preventDefault();setZoom(fitZoom(),true);return}
+  if(!mod&&!e.altKey&&k==='f'){toggleFocus();return}
+  const it=sel(); if(!it)return;
+  const el=elMap.get(it.id),step=e.shiftKey?10:1;
+  if(mod&&k==='d'){e.preventDefault();dupItem(it)}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteItem(it.id)}
+  else if(e.key==='Enter'&&ae.tagName!=='BUTTON'){if(it.type==='note'||it.type==='text'){e.preventDefault();startEdit(it)}}
+  else if(e.key==='Escape')select(null);
+  else if(e.key.startsWith('Arrow')){e.preventDefault();
+    if(e.key==='ArrowLeft')it.x-=step;if(e.key==='ArrowRight')it.x+=step;if(e.key==='ArrowUp')it.y-=step;if(e.key==='ArrowDown')it.y+=step;
+    syncEl(it,el);commitSoon()}
+  else if(e.key==='['||e.key===']'){it.rot+=e.key===']'?5:-5;syncEl(it,el);commitSoon()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tLocal);saveLocal();if(drive.connected&&drive.state==='syncing'){clearTimeout(tDrive);saveDrive()}}});
+
+/* ---------- boot ---------- */
+function applyLoaded(d){state=hydrate(d);selId=null;resetHistory();renderAll()}
+function renderAll(){
+  $('#jTitle').value=state.title;document.title=(state.title||'手账')+' · Journal';
+  renderSide();renderTabs();renderPage();renderInspector();
+}
+function seed(){
+  const p=state.pages[0];
+  p.items.push(
+    makeText({x:96,y:76,w:420,fs:78,text:'Journal',font:'script',tc:'#1a1a1a'}),
+    makeText({x:100,y:196,w:300,fs:18,text:'2026.12.03   THU',tc:'#77746e',style:'plain'}),
+    makeNote({x:100,y:290,w:240,h:240,color:'#F6E7A1',font:'serif',fs:21,text:'把便签从左边拖到这里\n\n双击即可编辑文字'}),
+    makeNote({x:380,y:290,w:240,h:240,color:'#F2C9D3',font:'serif',fs:21,pat:'b:grid:dark',patOp:.1,patFit:'tile',patSize:24,text:'[示例] 今天要多运动'}),
+    makeNote({x:660,y:290,w:240,h:240,color:'#CFE3B4',font:'serif',fs:21,text:'拖右下角缩放\n选中后可以换颜色、字体和花纹'}),
+    makeNote({x:940,y:290,w:240,h:240,color:'#C9C0EE',font:'script',fs:30,pat:'b:dots:dark',patOp:.18,patFit:'tile',patSize:20,text:'Hello'}),
+    makeTape('#EAD9A0','plain',{x:162,y:272,w:116,h:30,op:.85}),
+    makeTape('#BCCDE6','stripe',{x:442,y:272,w:116,h:30,op:.85}),
+    makeEmoji('✦',{x:1090,y:96,w:64,h:64}),
+    makeText({x:100,y:620,w:560,fs:22,text:'纸上的每一张便签,都可以拖动、缩放、换色。\n自动保存在本机,连接 Google Drive 后同步到云端。',tc:'#4a4843'})
+  );
+}
+async function boot(){
+  let d=null; try{const raw=await IDB.get('state2');if(raw)d=JSON.parse(raw)}catch(e){console.warn('local load',e)}
+  if(d)state=hydrate(d); else{state=newState();seed()}
+  resetHistory();renderAll();setZoom(fitZoom(),true);local.state='ok';setStatus();
+  // reconnect Drive on the first click if the user connected before (a click is needed so the popup isn't blocked)
+  if(prefs.get('granted')&&prefs.get('cid')&&location.protocol!=='file:'){
+    ensureGIS().catch(()=>{});
+    document.addEventListener('pointerdown',()=>{if(!drive.connected)connectDrive(true)},{once:true,capture:true});
+    $('#statusTxt').textContent+=' · 点一下页面任意处自动连接 Drive';
+  }
+}
+boot();
+</script>
+</body>
+</html>
