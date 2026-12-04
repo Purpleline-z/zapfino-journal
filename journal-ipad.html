@@ -512,9 +512,13 @@ function markDirty(){
   if(drive.connected){drive.dirty=true;drive.state='pending';setStatus()}   // Drive upload is NOT triggered per edit: auto every 5 min, or manual (button / Ctrl+S)
 }
 const SYNC_EVERY=5*60*1000;
+const IDLE_MS=15000; let lastAct=performance.now();
+['pointerdown','pointerup','keydown','input','wheel','touchstart'].forEach(n=>window.addEventListener(n,()=>{lastAct=performance.now()},true));
+window.addEventListener('pointermove',e=>{if(e.pointerType==='pen'||e.buttons)lastAct=performance.now()},true);
 function autoSyncTick(){
   if(!drive.connected||!(drive.state==='pending'||drive.state==='error'))return;
-  if(penBusy()||document.activeElement?.closest?.('.edit,input,textarea')){clearTimeout(tDrive);tDrive=setTimeout(autoSyncTick,10000);return}   // never interrupt writing: wait until idle
+  // never interrupt writing: upload only after IDLE_MS with no pen / finger / key activity, otherwise look again in 3 s
+  if(penBusy()||performance.now()-lastAct<IDLE_MS){clearTimeout(tDrive);tDrive=setTimeout(autoSyncTick,3000);return}
   saveDrive();
 }
 setInterval(autoSyncTick,SYNC_EVERY);
