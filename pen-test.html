@@ -26,8 +26,8 @@ function fit(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=inner
 addEventListener('resize',fit);fit();
 const R={pdPen:0,pdTouch:0,pdMouse:0,tsStylus:0,tsDirect:0,mouse:0,tcancel:0};
 const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0,air:0};
-const F={pd:true,cap:true,hud:true,ta:false};   // switches: what the journal does vs. a bare page
-const FL={pd:'阻止默认行为',cap:'捕获指针',hud:'实时刷新数字',ta:'全页禁用手势'};
+const F={pd:true,cap:true,hud:true,ta:false,tp:true};   // switches: what the journal does vs. a bare page
+const FL={pd:'阻止默认行为',cap:'捕获指针',hud:'实时刷新数字',ta:'全页禁用手势',tp:'拦截touch事件'};
 const tg=document.getElementById('tg');
 function drawTg(){tg.innerHTML='';for(const k in F){const b=document.createElement('button');b.textContent=FL[k]+(F[k]?':开':':关');b.className=F[k]?'':'off';b.onclick=()=>{F[k]=!F[k];if(k==='ta'){document.documentElement.style.touchAction=document.body.style.touchAction=F.ta?'none':''}drawTg();show(true)};tg.appendChild(b)}
  const r=document.createElement('button');r.textContent='刷新数字';r.onclick=()=>show(true);tg.appendChild(r)}
@@ -79,6 +79,8 @@ addEventListener('pointerdown',e=>{e.pointerType==='pen'?R.pdPen++:e.pointerType
 addEventListener('touchstart',e=>{for(const t of e.changedTouches)t.touchType==='stylus'?R.tsStylus++:R.tsDirect++;show()},{capture:true,passive:true});
 addEventListener('touchcancel',()=>{R.tcancel++;show()},{capture:true,passive:true});
 addEventListener('mousedown',()=>{R.mouse++;show()},true);
+/* non-passive touch listeners that cancel Safari's own handling of the touch (scroll / pan recognizers) */
+['touchstart','touchmove'].forEach(n=>cv.addEventListener(n,e=>{if(F.tp&&e.cancelable)e.preventDefault()},{passive:false}));
 document.getElementById('clr').onclick=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);Object.keys(N).forEach(k=>N[k]=0);Object.keys(R).forEach(k=>R[k]=0);log.length=0;last='';seq=0;lastUp=0;show()};
 drawTg();show(true);
 </script>
