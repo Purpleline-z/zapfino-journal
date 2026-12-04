@@ -22,13 +22,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hud=document.getElementById('hud');
 function fit(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;ctx.setTransform(r,0,0,r,0,0);ctx.lineCap='round';ctx.lineJoin='round'}
 addEventListener('resize',fit);fit();
-const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0};
+const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0,air:0};
 const log=[];const active=new Map();let last='',seq=0,lastUp=0;
 const say=s=>{log.unshift(s);if(log.length>9)log.pop()};
 function show(){hud.textContent=
 `笔按下 ${N.penDown}   手指按下 ${N.touchDown}
 抬起 ${N.up}   取消(cancel) ${N.cancel}   极短笔画 ${N.tiny}
-移动事件 ${N.move}
+移动事件 ${N.move}   其中悬空(压力0) ${N.air}
 现在:${last||'—'}
 ─────
 ${log.join('\n')}`}
@@ -37,7 +37,7 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();N.down++;e.pointerType==='pen'?N.penDown++:e.pointerType==='touch'&&N.touchDown++;
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const now=performance.now(),gap=lastUp?Math.round(now-lastUp):0;seq++;
-  active.set(e.pointerId,{x:e.clientX,y:e.clientY,moves:0,t:e.pointerType,t0:now,pmax:e.pressure,seq,gap});
+  active.set(e.pointerId,{x:e.clientX,y:e.clientY,moves:0,air:0,t:e.pointerType,t0:now,pmax:e.pressure,seq,gap});
   ctx.fillStyle='#7a7a72';ctx.font='11px -apple-system,sans-serif';ctx.fillText(seq+(gap?'·'+gap:''),e.clientX+6,e.clientY-6);
   ctx.fillStyle=col(e.pointerType);ctx.beginPath();ctx.arc(e.clientX,e.clientY,1.5+3*(e.pressure||0),0,7);ctx.fill();
   last=`down ${e.pointerType} p=${e.pressure.toFixed(2)} tilt=${e.tiltX|0},${e.tiltY|0}`;show();
@@ -46,7 +46,9 @@ cv.addEventListener('pointermove',e=>{
   const a=active.get(e.pointerId);if(!a)return;
   for(const c of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){
     N.move++;a.moves++;a.pmax=Math.max(a.pmax,c.pressure);
-    ctx.strokeStyle=col(a.t);ctx.lineWidth=1+4*(c.pressure||.3);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.clientX,c.clientY);ctx.stroke();a.x=c.clientX;a.y=c.clientY;
+    const air=a.t==='pen'&&(c.pressure===0||c.buttons===0);   // pen reported as not touching, yet no pointerup was sent
+    if(air){N.air++;a.air++}
+    ctx.strokeStyle=air?'#2f6fdb':col(a.t);ctx.lineWidth=air?1:1+4*(c.pressure||.3);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.clientX,c.clientY);ctx.stroke();a.x=c.clientX;a.y=c.clientY;
   }
   last=`move ${e.pointerType} p=${e.pressure.toFixed(2)} tilt=${e.tiltX|0},${e.tiltY|0}`;if(N.move%4===0)show();
 });
@@ -56,7 +58,7 @@ function end(e,kind){
   const ms=Math.round(performance.now()-a.t0);lastUp=performance.now();
   if(a.moves<3&&kind!=='cancel')N.tiny++;
   if(kind==='cancel'){ctx.strokeStyle='#c0392b';ctx.lineWidth=1;ctx.beginPath();ctx.arc(a.x,a.y,9,0,7);ctx.stroke()}
-  say(`#${a.seq} ${kind==='cancel'?'✗ 取消':'✓ 抬起'} ${a.t} ${a.moves}点 ${ms}ms 距上一笔 ${a.gap}ms`);
+  say(`#${a.seq} ${kind==='cancel'?'✗ 取消':'✓ 抬起'} ${a.t} ${a.moves}点(悬空${a.air}) ${ms}ms 距上一笔 ${a.gap}ms`);
   last=`${kind} ${e.pointerType}`;show();
 }
 cv.addEventListener('pointerup',e=>end(e,'up'));
