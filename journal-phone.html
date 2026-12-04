@@ -123,7 +123,7 @@ input[type=file]{display:none}
       <button class="btn pri" id="btnRetry">重新同步</button>
     </section>
   </div>
-  <div class="ver">手机版 v1 · 12-04</div>
+  <div class="ver">手机版 v2 · 12-04</div>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -220,7 +220,7 @@ function flush(){   // pull the latest journal, add everything pending, push it 
 
 /* ---------- images ---------- */
 function loadImage(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error('图片读取失败'));img.onload=()=>res(img);img.src=fr.result};fr.readAsDataURL(file)})}
-const toUrl=c=>{let u=c.toDataURL('image/webp',.88);return u.startsWith('data:image/webp')?u:c.toDataURL('image/png')};
+const toUrl=(c,q=.88)=>{let u=c.toDataURL('image/webp',q);return u.startsWith('data:image/webp')?u:c.toDataURL('image/png')};
 async function photoAsset(file,maxDim=1400){
   const img=await loadImage(file),s=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight)||1);
   const w=Math.max(1,Math.round(img.naturalWidth*s)),h=Math.max(1,Math.round(img.naturalHeight*s));
@@ -228,10 +228,10 @@ async function photoAsset(file,maxDim=1400){
   const id='a'+uid(),url=toUrl(c); pend.assets[id]=url; return{id,url};
 }
 async function tapeAsset(file){   // centre crop to the tape shape (same ratio as the desktop cropper)
-  const img=await loadImage(file),OW=1000,OH=Math.round(OW*110/460),k=Math.max(OW/img.naturalWidth,OH/img.naturalHeight);
+  const img=await loadImage(file),OW=640,OH=Math.round(OW*110/460),k=Math.max(OW/img.naturalWidth,OH/img.naturalHeight);
   const c=document.createElement('canvas');c.width=OW;c.height=OH;
   c.getContext('2d').drawImage(img,(OW-img.naturalWidth*k)/2,(OH-img.naturalHeight*k)/2,img.naturalWidth*k,img.naturalHeight*k);
-  const id='a'+uid(),url=toUrl(c); pend.assets[id]=url; return{id,url};
+  const id='a'+uid(),url=toUrl(c,.8); pend.assets[id]=url; return{id,url};
 }
 
 /* ---------- actions ---------- */
