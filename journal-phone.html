@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Journal">
+<meta name="format-detection" content="telephone=no">
+<title>Journal · Phone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+SC:wght@200;300;400&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1a1a; --mute:#77746e; --line:#e2e0db; --line2:#c9c6bf; --bg:#f4f3f0; --panel:#fff;
+  --serif:"EB Garamond",Garamond,"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --script:Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive;
+  --sans:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:var(--serif);font-weight:300;color:var(--ink);background:var(--bg);font-size:16px;letter-spacing:.01em;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{font-family:var(--script);font-size:28px;line-height:1;white-space:nowrap;padding-top:2px}
+.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mute);text-align:right}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--line2);flex:none}
+.chip.ok i{background:#6c9a7b} .chip.busy i{background:#c9a24a} .chip.bad i{background:#b85c5c}
+main{padding:18px max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));max-width:560px;margin:0 auto}
+section{background:var(--panel);border:1px solid var(--line);padding:18px 18px 20px;margin-bottom:14px}
+h3{font-weight:400;font-size:14px;letter-spacing:.14em;margin:0 0 12px}
+p{margin:0 0 12px;color:var(--mute);font-size:14.5px;line-height:1.7}
+.hint{font-size:13px;margin:10px 0 0}
+.btn{display:block;width:100%;min-height:48px;border:1px solid var(--ink);background:transparent;border-radius:2px;padding:10px 16px;font-size:16px}
+.btn:active{background:#f0eeea}
+.btn.pri{background:var(--ink);color:#fff} .btn.pri:active{background:#000}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.row{display:flex;gap:10px;align-items:stretch}
+.row>*{flex:1}
+input[type=text],textarea,select{width:100%;border:1px solid var(--line2);border-radius:2px;padding:11px 12px;background:#fff;min-height:46px;font-size:16px}
+textarea{min-height:110px;resize:vertical;line-height:1.6}
+input[type=color]{width:100%;height:48px;padding:3px;border:1px solid var(--line2);border-radius:2px;background:#fff}
+.sum{font-size:14px;color:var(--mute);margin:0 0 14px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.grid:empty{display:none}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;background:#f4f3f0;display:block}
+.tp{height:30px;margin-top:14px;border:1px solid var(--line)}
+.tp:empty{display:none}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 18px;font-size:14.5px;opacity:0;pointer-events:none;transition:.25s;max-width:88vw;text-align:center;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.ver{text-align:center;font-size:11px;color:var(--mute);opacity:.8;letter-spacing:.04em;margin-top:8px}
+.warn{border:1px solid #d9b1a5;background:#faf1ee;color:#7a3a2a;padding:10px 12px;font-size:13.5px;line-height:1.7;margin-bottom:12px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#f4f3f0;padding:1px 4px;word-break:break-all}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Journal</div>
+  <div class="sp"></div>
+  <span class="chip" id="chip"><i></i><span id="chipTxt">未连接</span></span>
+</header>
+
+<main>
+  <section id="secConnect">
+    <h3>连接 Google Drive</h3>
+    <div class="warn" id="fileWarn" hidden>你现在是直接打开的本地文件,Google 登录不支持这种方式,请用网址打开。</div>
+    <p>这个页面会把手机里的照片、胶带、文字加进你 Drive 里的 <code>journal.json</code>,回到电脑或 iPad 就能用。</p>
+    <div id="cidBox">
+      <p>第一次使用需要粘贴 Google OAuth 客户端 ID(和电脑上用的是同一个):</p>
+      <input type="text" id="cidIn" placeholder="xxxxxxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div style="height:12px"></div>
+    </div>
+    <button class="btn pri" id="btnConnect">连接 Google Drive</button>
+    <p class="hint" id="needFile" hidden></p>
+  </section>
+
+  <div id="secTools" hidden>
+    <section>
+      <p class="sum" id="sum"></p>
+      <h3>照片 / 贴纸</h3>
+      <button class="btn pri" id="btnPhoto">选择照片</button>
+      <input type="file" id="filePhoto" accept="image/*" multiple>
+      <p class="hint">加入「图片库」。回到电脑或 iPad,在「贴纸 → 我的图片」里把它们拖到页面上。透明 PNG 贴纸也一样。</p>
+      <div class="grid" id="recent"></div>
+    </section>
+
+    <section>
+      <h3>胶带</h3>
+      <div class="row">
+        <div><input type="color" id="tapeColor" value="#E8C9CF" aria-label="胶带颜色"></div>
+        <button class="btn" id="btnTapeColor">加入纯色胶带</button>
+      </div>
+      <div style="height:10px"></div>
+      <button class="btn" id="btnTapePhoto">用照片做胶带</button>
+      <input type="file" id="fileTape" accept="image/*">
+      <p class="hint">照片会自动从中间裁成胶带的形状,加入电脑和 iPad 的胶带列表。</p>
+      <div class="tp" id="tapePrev"></div>
+    </section>
+
+    <section>
+      <h3>文字</h3>
+      <textarea id="txt" placeholder="想写的话…"></textarea>
+      <div style="height:10px"></div>
+      <div class="row">
+        <select id="txtPage" aria-label="加到哪一页"></select>
+        <select id="txtFont" aria-label="字体">
+          <option value="serif">宋体 / Garamond</option>
+          <option value="script">花体 / Zapfino</option>
+          <option value="sans">黑体 / Helvetica</option>
+        </select>
+      </div>
+      <div style="height:10px"></div>
+      <button class="btn" id="btnText">加到页面</button>
+      <p class="hint">文字会放在所选页面的左上区域,回到电脑或 iPad 再调整位置。</p>
+    </section>
+
+    <section id="secRetry" hidden>
+      <p id="retryTxt"></p>
+      <button class="btn pri" id="btnRetry">重新同步</button>
+    </section>
+  </div>
+  <div class="ver">手机版 v1 · 12-04</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* Journal · phone page. Adds photos / tapes / text to the journal.json in Google Drive; same data format as the
+   desktop and iPad pages. Every change is pulled-merged-pushed so edits made elsewhere are never overwritten. */
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const NAME='journal.json', SCOPE='https://www.googleapis.com/auth/drive.file';
+const prefs={get(k){try{return localStorage.getItem('mochi:'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('mochi:'+k,v)}catch(e){}}};
+const drive={client:null,token:null,exp:0,connected:false,fileId:null,cb:null};
+
+/* ---------- ui helpers ---------- */
+let toastT; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
+function chip(txt,cls){$('#chip').className='chip '+(cls||'');$('#chipTxt').textContent=txt}
+const busy=on=>['btnPhoto','btnTapeColor','btnTapePhoto','btnText'].forEach(id=>$('#'+id).disabled=on);
+
+/* ---------- Google Drive ---------- */
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('脚本加载失败'));document.head.appendChild(s)});
+const ensureGIS=()=>window.google?.accounts?.oauth2?Promise.resolve():loadScript('https://accounts.google.com/gsi/client');
+function initClient(){
+  drive.client=google.accounts.oauth2.initTokenClient({
+    client_id:prefs.get('cid'),scope:SCOPE,
+    callback:r=>{if(r.error){drive.cb?.rej(new Error(r.error));return}drive.token=r.access_token;drive.exp=Date.now()+(r.expires_in||3600)*1000;drive.cb?.res(r)},
+    error_callback:e=>drive.cb?.rej(new Error(e.type||'popup_closed'))
+  });
+}
+function requestToken(prompt){
+  return new Promise((res,rej)=>{
+    if(!drive.client)initClient();
+    const t=setTimeout(()=>rej(new Error('timeout')),prompt===''?12000:180000);
+    const done=f=>v=>{clearTimeout(t);f(v)}; drive.cb={res:done(res),rej:done(rej)};
+    drive.client.requestAccessToken({prompt});
+  });
+}
+async function driveFetch(url,opts={}){
+  if(!drive.token||Date.now()>drive.exp-30000){
+    try{await requestToken('')}catch(e){drive.token=null;throw new Error('auth')}
+  }
+  const r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+drive.token,...(opts.headers||{})}});
+  if(r.status===401){drive.token=null;throw new Error('auth')}
+  if(!r.ok)throw new Error('drive '+r.status+' '+(await r.text()).slice(0,200));
+  return r;
+}
+async function driveFind(){
+  const q=encodeURIComponent(`name='${NAME}' and trashed=false`);
+  const r=await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)`);
+  return (await r.json()).files?.[0]||null;
+}
+const driveRead=async id=>(await driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json();
+const driveUpdate=(id,payload)=>driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:payload});
+
+/* ---------- pending additions, merged into the freshest copy from Drive ---------- */
+const pend={assets:{},lib:[],tapes:[],texts:[]};
+const pendCount=()=>Object.keys(pend.assets).length+pend.tapes.length+pend.texts.length;
+const defaultTapes=()=>['#E8C9CF','#EAD9A0','#BFD8C8','#BCCDE6','#D3C8E8','#E3C4A8'].map((c,i)=>({id:'tp'+i,color:c}));
+function applyPending(d){
+  d.assets=d.assets||{}; Object.assign(d.assets,pend.assets);
+  d.lib=d.lib||{images:[],patterns:[]}; d.lib.images=d.lib.images||[]; d.lib.patterns=d.lib.patterns||[];
+  pend.lib.forEach(id=>{if(!d.lib.images.includes(id))d.lib.images.unshift(id)});          // same order as the desktop uploader
+  if(!Array.isArray(d.tapes))d.tapes=defaultTapes();
+  pend.tapes.forEach(t=>{if(!d.tapes.some(x=>x.id===t.id))d.tapes.push(t)});
+  d.pages=d.pages&&d.pages.length?d.pages:[{id:uid(),name:'第 1 页',bg:{color:'#FFFFFF',grid:'none',img:null,imgOp:.5},items:[],ink:[]}];
+  pend.texts.forEach(t=>{const p=d.pages.find(p=>p.id===t.pageId)||d.pages[0];if(!p.items.some(i=>i.id===t.item.id))p.items.push(t.item)});
+  d.updatedAt=Date.now();
+}
+let queue=Promise.resolve(), remoteInfo=null;
+function showInfo(d){
+  remoteInfo={title:d.title||'我的手账',pages:(d.pages||[]).map(p=>({id:p.id,name:p.name})),imgs:(d.lib&&d.lib.images||[]).length,tapes:(d.tapes||[]).length};
+  $('#sum').textContent=`已连接 · ${remoteInfo.title} · ${remoteInfo.pages.length} 页 · 图片库 ${remoteInfo.imgs} 张 · 胶带 ${remoteInfo.tapes} 条`;
+  const sel=$('#txtPage'),cur=sel.value; sel.innerHTML=remoteInfo.pages.map((p,i)=>`<option value="${p.id}">${(p.name||'第 '+(i+1)+' 页').replace(/</g,'&lt;')}</option>`).join('');
+  if(cur&&remoteInfo.pages.some(p=>p.id===cur))sel.value=cur;
+}
+function flush(){   // pull the latest journal, add everything pending, push it back
+  queue=queue.then(async()=>{
+    chip('正在同步…','busy');
+    try{
+      if(!drive.fileId){const f=await driveFind();if(!f)throw new Error('nofile');drive.fileId=f.id}
+      const d=await driveRead(drive.fileId);
+      applyPending(d); await driveUpdate(drive.fileId,JSON.stringify(d));
+      pend.assets={};pend.lib=[];pend.tapes=[];pend.texts=[];
+      showInfo(d); $('#secRetry').hidden=true; chip('已同步','ok'); return true;
+    }catch(e){
+      console.warn(e); const n=pendCount();
+      chip(e.message==='auth'?'需要重新连接':'同步失败','bad');
+      $('#retryTxt').textContent=e.message==='nofile'?'Drive 里没有找到 journal.json。请先在电脑或 iPad 上连接 Google Drive 并同步一次,再回来。':
+        (n?`有 ${n} 项还没有同步到 Drive(${e.message==='auth'?'登录已过期,点下面重新连接':'网络或权限问题'})。`:'没有同步成功。');
+      $('#secRetry').hidden=false; return false;
+    }
+  });
+  return queue;
+}
+
+/* ---------- images ---------- */
+function loadImage(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error('图片读取失败'));img.onload=()=>res(img);img.src=fr.result};fr.readAsDataURL(file)})}
+const toUrl=c=>{let u=c.toDataURL('image/webp',.88);return u.startsWith('data:image/webp')?u:c.toDataURL('image/png')};
+async function photoAsset(file,maxDim=1400){
+  const img=await loadImage(file),s=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight)||1);
+  const w=Math.max(1,Math.round(img.naturalWidth*s)),h=Math.max(1,Math.round(img.naturalHeight*s));
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+  const id='a'+uid(),url=toUrl(c); pend.assets[id]=url; return{id,url};
+}
+async function tapeAsset(file){   // centre crop to the tape shape (same ratio as the desktop cropper)
+  const img=await loadImage(file),OW=1000,OH=Math.round(OW*110/460),k=Math.max(OW/img.naturalWidth,OH/img.naturalHeight);
+  const c=document.createElement('canvas');c.width=OW;c.height=OH;
+  c.getContext('2d').drawImage(img,(OW-img.naturalWidth*k)/2,(OH-img.naturalHeight*k)/2,img.naturalWidth*k,img.naturalHeight*k);
+  const id='a'+uid(),url=toUrl(c); pend.assets[id]=url; return{id,url};
+}
+
+/* ---------- actions ---------- */
+$('#btnPhoto').onclick=()=>$('#filePhoto').click();
+$('#filePhoto').onchange=async e=>{
+  const fs=[...e.target.files]; e.target.value=''; if(!fs.length)return;
+  busy(true); const added=[];
+  for(let i=0;i<fs.length;i++){
+    chip(`正在处理照片 ${i+1}/${fs.length}…`,'busy');
+    try{const a=await photoAsset(fs[i]);pend.lib.push(a.id);added.push(a.url)}catch(err){toast('有张照片读不了:'+fs[i].name)}
+  }
+  if(added.length){
+    const ok=await flush();
+    if(ok){added.forEach(u=>{const im=new Image();im.src=u;$('#recent').prepend(im)});toast(`已加入图片库 ${added.length} 张`)}
+  }else chip('已连接','ok');
+  busy(false);
+};
+$('#btnTapeColor').onclick=async()=>{
+  const c=$('#tapeColor').value; busy(true);
+  pend.tapes.push({id:'tp'+uid(),color:c});
+  if(await flush()){$('#tapePrev').style.background=c;toast('已加入胶带')}
+  busy(false);
+};
+$('#btnTapePhoto').onclick=()=>$('#fileTape').click();
+$('#fileTape').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f)return; busy(true); chip('正在处理照片…','busy');
+  try{const a=await tapeAsset(f);pend.tapes.push({id:'tp'+uid(),img:a.id});
+    if(await flush()){$('#tapePrev').style.background=`url("${a.url}") center/cover`;toast('已加入胶带')}
+  }catch(err){toast('这张照片读不了,换一张试试');chip('已连接','ok')}
+  busy(false);
+};
+let textN=0, textPending=false;   // textPending: the text in the box is already queued (a sync failed), so don't queue it twice
+const textSent=()=>{if(textPending){$('#txt').value='';textPending=false}};
+$('#btnText').onclick=async()=>{
+  const text=$('#txt').value.replace(/\s+$/,''); if(!text.trim()){toast('先写点内容');return}
+  busy(true);
+  if(!textPending){
+    const k=textN++%5; textPending=true;
+    pend.texts.push({pageId:$('#txtPage').value,item:{id:uid(),type:'text',x:100+k*28,y:100+k*56,w:420,h:0,rot:0,text,font:$('#txtFont').value,fs:30,tc:'#1a1a1a',style:'plain'}});
+  }
+  if(await flush()){textSent();toast('已加到页面')}
+  busy(false);
+};
+$('#btnRetry').onclick=async()=>{
+  if(!drive.connected||!drive.token||Date.now()>drive.exp-30000){try{await requestToken('')}catch(e){try{await requestToken('consent')}catch(err){toast('没有连接成功');return}}}
+  busy(true); const ok=await flush(); if(ok){textSent();toast('已同步')} busy(false);
+};
+
+/* ---------- connect ---------- */
+async function loadRemote(){
+  chip('正在载入…','busy');
+  try{
+    const f=await driveFind();
+    if(!f){drive.connected=false;$('#needFile').hidden=false;$('#needFile').textContent='Drive 里还没有 journal.json。请先在电脑或 iPad 上连接 Google Drive 并同步一次,再回来。';chip('未找到手账','bad');return false}
+    drive.fileId=f.id; showInfo(await driveRead(f.id));
+    $('#secConnect').hidden=true; $('#secTools').hidden=false; chip('已连接','ok'); return true;
+  }catch(e){console.warn(e);chip(e.message==='auth'?'需要重新连接':'载入失败','bad');toast('载入失败:'+e.message);return false}
+}
+$('#btnConnect').onclick=async()=>{
+  if(location.protocol==='file:'){$('#fileWarn').hidden=false;return}
+  const v=$('#cidIn').value.trim(); if(v&&v!==prefs.get('cid')){drive.client=null;prefs.set('cid',v)}
+  if(!prefs.get('cid')){toast('请先粘贴客户端 ID');return}
+  try{await ensureGIS()}catch(e){toast('没能加载 Google 登录脚本,请检查网络');return}
+  $('#btnConnect').disabled=true; chip('正在连接…','busy');
+  try{await requestToken(prefs.get('granted')?'':'consent');prefs.set('granted','1');drive.connected=true;await loadRemote()}
+  catch(e){console.warn(e);chip('未连接');toast('没有连接成功:'+e.message)}
+  $('#btnConnect').disabled=false;
+};
+(function init(){
+  if(location.protocol==='file:')$('#fileWarn').hidden=false;
+  if(prefs.get('cid')){$('#cidBox').hidden=true;$('#btnConnect').textContent=prefs.get('granted')?'继续 · 连接 Google Drive':'连接 Google Drive'}
+  if(prefs.get('cid')&&location.protocol!=='file:')ensureGIS().catch(()=>{});
+})();
+</script>
+</body>
+</html>
