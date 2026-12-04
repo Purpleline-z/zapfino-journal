@@ -456,19 +456,19 @@ const IDB={db:null,
 
 /* ---------- status / toast / modal ---------- */
 const local={state:'idle'};
-const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,cb:null};
+const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,dirty:false,cb:null};
 function setStatus(){
   const chip=$('#status'), txt=$('#statusTxt'); let t='',cls='';
   if(local.state==='saving'){t='保存中…';cls='busy'} else if(local.state==='fail'){t='本机保存失败';cls='bad'} else {t='已保存到本机'}
   if(drive.connected||drive.state==='expired'){
-    const m={syncing:'Drive 同步中…',synced:'Drive 已同步',error:'Drive 同步失败',expired:'Drive 需要重新连接',idle:'Drive 已连接'};
+    const m={syncing:'Drive 同步中…',pending:'Drive 有未同步的修改',synced:'Drive 已同步',error:'Drive 同步失败',expired:'Drive 需要重新连接',idle:'Drive 已连接'};
     t+=' · '+(m[drive.state]||'Drive 已连接');
     if(drive.state==='syncing')cls='busy'; if(drive.state==='error'||drive.state==='expired')cls='bad';
   }
   chip.className='chip '+cls; txt.textContent=t;
   const b=$('#btnDrive');
   if(drive.state==='expired'){b.textContent='重新连接 Drive';b.className='btn pri sm'}
-  else if(drive.connected){b.textContent='Drive 已连接';b.className='btn ok sm'}
+  else if(drive.connected){b.textContent=drive.state==='pending'?'立即同步 Drive':'Drive 已连接';b.className='btn ok sm';b.title='点击立即同步到 Drive(每 5 分钟也会自动同步)'}
   else{b.textContent='连接 Google Drive';b.className='btn pri sm'}
 }
 let toastT; function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
@@ -509,8 +509,15 @@ const penBusy=()=>penActive||!!cur||performance.now()-lastPenEvt<1500;   // Penc
 function markDirty(){
   state.updatedAt=Date.now(); local.state='saving'; setStatus();
   clearTimeout(tLocal); tLocal=setTimeout(function run(){if(penBusy()){tLocal=setTimeout(run,500);return}saveLocal()},700);
-  if(drive.connected){drive.state='syncing';setStatus();clearTimeout(tDrive);tDrive=setTimeout(function run(){if(penBusy()){tDrive=setTimeout(run,600);return}saveDrive()},2200)}
+  if(drive.connected){drive.dirty=true;drive.state='pending';setStatus()}   // Drive upload is NOT triggered per edit: auto every 5 min, or manual (button / Ctrl+S)
 }
+const SYNC_EVERY=5*60*1000;
+function autoSyncTick(){
+  if(!drive.connected||!(drive.state==='pending'||drive.state==='error'))return;
+  if(penBusy()||document.activeElement?.closest?.('.edit,input,textarea')){clearTimeout(tDrive);tDrive=setTimeout(autoSyncTick,10000);return}   // never interrupt writing: wait until idle
+  saveDrive();
+}
+setInterval(autoSyncTick,SYNC_EVERY);
 async function saveLocal(){
   try{await IDB.set('state2',JSON.stringify(serialize()));local.state='ok'}catch(e){console.warn(e);local.state='fail'}
   setStatus();
@@ -563,11 +570,12 @@ async function saveDrive(){
   drive.saving=true; drive.state='syncing'; setStatus();
   try{
     if(!state.updatedAt)state.updatedAt=Date.now();
+    drive.dirty=false;
     const payload=JSON.stringify(serialize());
     if(!drive.fileId){const f=await driveFind();drive.fileId=f?f.id:null}
     if(drive.fileId)await driveUpdate(drive.fileId,payload); else drive.fileId=(await driveCreate(payload)).id;
-    drive.state='synced';
-  }catch(e){console.warn(e);drive.state=e.message==='auth'?'expired':'error'}
+    drive.state=drive.dirty?'pending':'synced';   // edited while uploading -> still pending
+  }catch(e){console.warn(e);drive.dirty=true;drive.state=e.message==='auth'?'expired':'error'}
   drive.saving=false;
   if(drive.again){drive.again=false;saveDrive();return}
   setStatus();
@@ -1554,7 +1562,7 @@ document.addEventListener('keydown',e=>{
     syncEl(it,el);commitSoon()}
   else if(e.key==='['||e.key===']'){it.rot+=e.key===']'?5:-5;syncEl(it,el);commitSoon()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tLocal);saveLocal();if(drive.connected&&drive.state==='syncing'){clearTimeout(tDrive);saveDrive()}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tLocal);saveLocal();if(drive.connected&&drive.state==='pending'){clearTimeout(tDrive);saveDrive()}}});
 
 /* ---------- boot ---------- */
 function applyLoaded(d){state=hydrate(d);selId=null;resetHistory();renderAll()}
