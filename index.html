@@ -219,6 +219,9 @@ input[type=file]{display:none}
 .tg{display:flex;gap:2px;margin-right:8px;padding-right:12px;border-right:1px solid var(--line)}
 body.inking .paper{cursor:crosshair}
 .ib.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* multi-select */
+.paper.multi .hd{display:none!important}
+.band{position:absolute;z-index:2200;pointer-events:none;border:1px solid var(--ink);background:rgba(26,26,26,.06)}
 </style>
 </head>
 <body>
@@ -226,7 +229,7 @@ body.inking .paper{cursor:crosshair}
 <header class="top">
   <div class="brand">Journal</div>
   <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
-  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v4 · 12-04</span>
+  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v5 · 12-04</span>
   <div class="spacer"></div>
   <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
   <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
@@ -254,10 +257,6 @@ body.inking .paper{cursor:crosshair}
       <p class="hint">按住便签拖到右边的页面,或点一下直接放入</p>
       <div class="lab">颜色</div>
       <div class="row" id="noteSw"></div>
-      <div class="lab">尺寸</div>
-      <div class="seg" id="sizeSeg"></div>
-      <div class="lab">字体</div>
-      <select id="fontSel"></select>
     </section>
 
     <section class="card">
@@ -269,8 +268,6 @@ body.inking .paper{cursor:crosshair}
       <div class="seg" id="fitSeg"><button data-v="tile">平铺</button><button data-v="cover">铺满</button></div>
       <div id="patSizeBox"><div class="lab">平铺大小 <b id="patSizeV" style="font-weight:300"></b></div>
       <input type="range" id="patSize" min="10" max="180" step="2"></div>
-      <div id="toneBox"><div class="lab">内置花纹颜色</div>
-      <div class="seg" id="toneSeg"><button data-v="light">浅</button><button data-v="dark">深</button></div></div>
     </section>
 
     <section class="card" style="border-bottom:0">
@@ -339,14 +336,13 @@ function lum(h){const[r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:
 const autoText=h=>lum(h)<.25?'#ffffff':'#3b3250';
 
 /* ---------- constants ---------- */
-const NOTE_COLORS=['#F6E7A1','#F2C9D3','#CFE3B4','#C9C0EE','#B7E3DF','#BCD3F2','#F5CDB0','#E6E2DA','#FFFFFF','#2B2B2B'];
+const NOTE_COLORS=['#F6E7A1','#F2C9D3','#CFE3B4','#C9C0EE','#B7E3DF','#BCD3F2','#E6E2DA','#FFFFFF','#2B2B2B'];
 const PAPER_COLORS=['#FFFFFF','#FAF8F4','#F1F0EC','#E9EEF1','#EFE9E4','#DAD6CE','#1d1d1f'];
 const TAPE_COLORS=['#E8C9CF','#EAD9A0','#BFD8C8','#BCCDE6','#D3C8E8','#E3C4A8'];
 const SIZES={S:{w:150,h:150,fs:16,n:'小'},M:{w:210,h:210,fs:19,n:'中'},L:{w:300,h:300,fs:24,n:'大'},W:{w:300,h:170,fs:20,n:'长条'}};
 const FONTS={
   serif:{n:'宋体 / Garamond',css:'"EB Garamond",Garamond,"Noto Serif SC","Songti SC","STSong","SimSun",serif',w:300},
-  script:{n:'花体 / Zapfino',css:'Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive',w:400},
-  sans:{n:'黑体 / Helvetica',css:'"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif',w:300}
+  script:{n:'花体 / Zapfino',css:'Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive',w:400}
 };
 const fontOf=k=>FONTS[k]||FONTS.serif;
 const EMOJI={
@@ -377,7 +373,7 @@ const curPage=()=>state.pages[state.cur];
 function getAsset(id){if(!id)return'';if(id.startsWith('b:'))return builtinUrl(id);return state.assets[id]||''}
 function hydrate(d){
   const s=newState(); Object.assign(s,d);
-  s.settings={...DEFAULT_SETTINGS,...(d.settings||{})};
+  s.settings={...DEFAULT_SETTINGS,...(d.settings||{}),size:'M'};
   s.lib={images:[],patterns:[],...(d.lib||{})}; s.assets=d.assets||{}; s.shelf=d.shelf||[];
   if(!s.pages||!s.pages.length)s.pages=[newPage('第 1 页')];
   if(!Array.isArray(s.tapes))s.tapes=defaultTapes();
@@ -447,7 +443,7 @@ function commit(){
   markDirty();
 }
 let commitT; const commitSoon=()=>{clearTimeout(commitT);commitT=setTimeout(commit,450)};
-function restore(){const o=JSON.parse(hist.stack[hist.i]);state.pages=o.pages;state.cur=clamp(o.cur,0,o.pages.length-1);selId=null;renderTabs();renderPage();renderInspector();updUndo();markDirty()}
+function restore(){const o=JSON.parse(hist.stack[hist.i]);state.pages=o.pages;state.cur=clamp(o.cur,0,o.pages.length-1);selSet.clear();selId=null;renderTabs();renderPage();renderInspector();updUndo();markDirty()}
 function undo(){if(hist.i>0){hist.i--;restore()}}
 function redo(){if(hist.i<hist.stack.length-1){hist.i++;restore()}}
 
@@ -627,7 +623,8 @@ function fileToAsset(file,maxDim=1200){
 }
 
 /* ---------- item factories ---------- */
-function patRef(S){if(!S.pat)return null;return S.pat.startsWith('b:')?`${S.pat}:${S.patTone}`:S.pat}
+const autoTone=c=>lum(c)>.88?'dark':'light';
+function patRef(S){if(!S.pat)return null;return S.pat.startsWith('b:')?`${S.pat}:${autoTone(S.color)}`:S.pat}
 function makeNote(o={}){const S=state.settings,z=SIZES[S.size]||SIZES.M;
   return{id:uid(),type:'note',x:0,y:0,w:z.w,h:z.h,rot:0,color:S.color,pat:patRef(S),patOp:S.patOp,patFit:S.patFit,patSize:S.patSize,font:S.font,fs:z.fs,tc:null,text:'',...o}}
 const makeEmoji=(ch,o={})=>({id:uid(),type:'emoji',ch,x:0,y:0,w:80,h:80,rot:0,op:1,tc:'#1a1a1a',...o});
@@ -643,7 +640,7 @@ function tapeBg(c,v){
 
 /* ---------- DOM for items ---------- */
 const paper=$('#paper'),wrap=$('#wrap'),scroller=$('#scroller'),insp=$('#insp');
-const elMap=new Map(); let selId=null, zoom=1, zoomFit=true, bgEl=null;
+const elMap=new Map(); const selSet=new Set(); let selId=null, zoom=1, zoomFit=true, bgEl=null;
 const findItem=id=>curPage().items.find(i=>i.id===id);
 const sel=()=>selId?findItem(selId):null;
 
@@ -691,11 +688,17 @@ function syncEl(it,el){
   if((it.type==='note'||it.type==='image')&&it.ink&&it.ink.length)itemInkEl(it,el,false);
 }
 function reorder(){curPage().items.forEach((it,i)=>{const el=elMap.get(it.id);if(el)el.style.zIndex=i+1})}
-function markSel(){elMap.forEach((el,id)=>el.classList.toggle('sel',id===selId))}
+function markSel(){elMap.forEach((el,id)=>el.classList.toggle('sel',selSet.has(id)));paper.classList.toggle('multi',selSet.size>1)}
 function select(id){
   const ae=document.activeElement; if(ae&&ae.isContentEditable)ae.blur();
-  if(selId===id)return; selId=id; markSel(); renderInspector();
+  if(selId===id&&selSet.size===(id?1:0))return; setSel(id?[id]:[]);
 }
+function setSel(ids){
+  const ae=document.activeElement; if(ae&&ae.isContentEditable)ae.blur();
+  selSet.clear(); ids.forEach(i=>selSet.add(i)); selId=selSet.size===1?[...selSet][0]:null; markSel(); renderInspector();
+}
+function toggleSel(id){const ids=new Set(selSet);if(ids.has(id))ids.delete(id);else ids.add(id);setSel([...ids])}
+const sels=()=>curPage().items.filter(i=>selSet.has(i.id));
 function paperBg(bg){
   paper.style.backgroundColor=bg.color; const c=bg.color.toLowerCase()==='#1d1d1f'?'rgba(255,255,255,.14)':'rgba(0,0,0,.12)';
   let img='none',size='auto';
@@ -875,6 +878,41 @@ insp.addEventListener('click',e=>{
   renderInspector();
 });
 insp.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.lasso==='color'&&t.type==='color'){recolorSel(t.value);renderInspector()}});
+
+/* ---------- clipboard: copy / cut / paste items, paste outside text and images ---------- */
+const SENT='\u200b';
+const clip={mem:null,n:0};
+const inEditable=e=>{
+  const t=e.target&&e.target.nodeType===3?e.target.parentElement:e.target,a=document.activeElement;
+  return !!((t&&t.closest&&t.closest('.edit,input,textarea,[contenteditable=true]'))||(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))));
+};
+function copySel(cut){const list=sels();if(!list.length)return false;clip.mem=JSON.parse(JSON.stringify(list));clip.n=cut?-1:0;return true}
+function pasteMem(){
+  if(!clip.mem)return; clip.n++; const off=24*Math.max(clip.n,0),ids=[];
+  clip.mem.forEach(src=>{const c=JSON.parse(JSON.stringify(src));c.id=uid();c.x+=off;c.y+=off;clampPos(c);curPage().items.push(c);mount(c);ids.push(c.id)});
+  setSel(ids); commit();
+}
+function pasteText(text){
+  text=text.replace(/\r\n?/g,'\n').slice(0,6000);
+  const long=text.length>60||text.includes('\n'),it=makeText({text,w:long?480:320,fs:long?22:30});
+  const c=viewCenter(); it.x=c.x-it.w/2+rnd(-30,30); it.y=c.y-60+rnd(-20,20); placeItem(it,false);
+}
+document.addEventListener('copy',e=>{if(inEditable(e)||document.querySelector('.modal')||!copySel(false))return;e.clipboardData.setData('text/plain',SENT);e.preventDefault()});
+document.addEventListener('cut',e=>{if(inEditable(e)||document.querySelector('.modal')||!copySel(true))return;e.clipboardData.setData('text/plain',SENT);e.preventDefault();deleteSelected()});
+document.addEventListener('paste',async e=>{
+  if(inEditable(e)||document.querySelector('.modal'))return;
+  const cd=e.clipboardData; if(!cd)return;
+  const files=[...(cd.files||[])].filter(f=>f.type.startsWith('image/')),text=cd.getData('text/plain');
+  e.preventDefault();
+  if(files.length){   // pictures copied from anywhere go straight onto the page; they are not added to the picture library
+    let n=0;
+    for(const f of files){try{const a=await fileToAsset(f,1600),it=makeImage(a.id,a.w,a.h),c=viewCenter();it.x=c.x-it.w/2+n*24;it.y=c.y-it.h/2+n*24;n++;placeItem(it,false)}catch(err){toast('这张图片读不了')}}
+    return;
+  }
+  if(clip.mem&&(!text||text===SENT)){pasteMem();return}
+  if(text&&text.trim()){pasteText(text);return}
+  if(clip.mem)pasteMem();
+});
 const ZSTEPS=[.25,.33,.5,.67,.75,.9,1,1.25,1.5,2,3,4];
 function setZoom(z,fit=false,anchor){
   const r=scroller.getBoundingClientRect(),ax=anchor?anchor.x:r.left+r.width/2,ay=anchor?anchor.y:r.top+r.height/2;
@@ -926,12 +964,26 @@ loadFolds();
 function clampPos(it){it.x=clamp(it.x,-it.w*.6,PAPER.w-it.w*.4);it.y=clamp(it.y,-(it.h||40)*.6,PAPER.h-(it.h||40)*.4)}
 function placeItem(it,edit){
   if(ink.tool!=='select')setTool('select');
-  clampPos(it); curPage().items.push(it); mount(it); selId=null; select(it.id); commit();
+  clampPos(it); curPage().items.push(it); mount(it); select(it.id); commit();
   if(edit&&(it.type==='note'||it.type==='text'))requestAnimationFrame(()=>startEdit(it));
 }
 function deleteItem(id){
   const p=curPage(),i=p.items.findIndex(x=>x.id===id); if(i<0)return;
-  p.items.splice(i,1); elMap.get(id)?.remove(); elMap.delete(id); selId=null; renderInspector(); commit();
+  p.items.splice(i,1); elMap.get(id)?.remove(); elMap.delete(id); selSet.delete(id); selId=selSet.size===1?[...selSet][0]:null; markSel(); renderInspector(); commit();
+}
+function removeQuiet(id){const a=curPage().items,i=a.findIndex(x=>x.id===id);if(i>=0)a.splice(i,1);elMap.get(id)?.remove();elMap.delete(id);selSet.delete(id)}
+function deleteSelected(){const ids=[...selSet];if(!ids.length)return;ids.forEach(removeQuiet);setSel([]);commit()}
+function dupMany(list,off=26,quiet=false){
+  const ids=[]; list.forEach(src=>{const c=JSON.parse(JSON.stringify(src));c.id=uid();c.x+=off;c.y+=off;curPage().items.push(c);mount(c);ids.push(c.id)});
+  setSel(ids); if(!quiet)commit(); return ids;
+}
+function moveLayerMany(list,mode){
+  const a=curPage().items,set=new Set(list);
+  if(mode==='top'){const r=a.filter(i=>!set.has(i)),m=a.filter(i=>set.has(i));a.splice(0,a.length,...r,...m)}
+  else if(mode==='bottom'){const r=a.filter(i=>!set.has(i)),m=a.filter(i=>set.has(i));a.splice(0,a.length,...m,...r)}
+  else if(mode==='up'){for(let i=a.length-2;i>=0;i--)if(set.has(a[i])&&!set.has(a[i+1]))[a[i],a[i+1]]=[a[i+1],a[i]]}
+  else{for(let i=1;i<a.length;i++)if(set.has(a[i])&&!set.has(a[i-1]))[a[i],a[i-1]]=[a[i-1],a[i]]}
+  reorder();commit();
 }
 function dupItem(it){const c=JSON.parse(JSON.stringify(it));c.id=uid();c.x+=26;c.y+=26;placeItem(c,false)}
 function moveLayer(it,dir){
@@ -996,26 +1048,59 @@ function trackPointer(mv,done){
 paper.addEventListener('pointerdown',e=>{
   if(e.button>0)return;
   if(ink.tool==='lasso'){e.preventDefault();startLasso(e);return}
-  const el=e.target.closest('.item'); if(!el){select(null);return}
+  const el=e.target.closest('.item');
+  if(!el){if(e.pointerType==='mouse'&&(e.ctrlKey||e.metaKey)){startBand(e);return}select(null);return}   // Ctrl / Cmd + drag on empty space = band selection
   const it=findItem(el.dataset.id); if(!it)return;
   const hd=e.target.closest('.hd');
-  if(hd&&el.classList.contains('sel')){
+  if(hd&&selSet.size===1&&el.classList.contains('sel')){
     e.preventDefault();
     if(hd.classList.contains('hd-del')){deleteItem(it.id);return}
     if(hd.classList.contains('hd-rs'))startResize(e,it,el); else startRotate(e,it,el);
     return;
   }
   if(el.classList.contains('editing'))return;
-  e.preventDefault(); select(it.id);
-  const sx=e.clientX,sy=e.clientY,x0=it.x,y0=it.y; let moved=false;
+  e.preventDefault();
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.shiftKey){                                    // Ctrl+Shift+drag: copy and slide the copy along a straight line
+    if(!selSet.has(it.id))setSel([it.id]);
+    const orig=[...selSet],ids=dupMany(sels(),0,true); dragItems(e,ids,{copy:true,orig}); return;
+  }
+  if(mod){toggleSel(it.id); if(!selSet.has(it.id))return}
+  else if(!selSet.has(it.id))setSel([it.id]);
+  dragItems(e,[...selSet],{collapseTo:(!mod&&selSet.size>1)?it.id:null});
+});
+function dragItems(e,ids,o={}){
+  const items=ids.map(findItem).filter(Boolean),sx=e.clientX,sy=e.clientY,st=items.map(i=>[i.x,i.y]); let moved=false;
   trackPointer(ev=>{
     if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<3)return; moved=true;
-    it.x=x0+(ev.clientX-sx)/zoom; it.y=y0+(ev.clientY-sy)/zoom; clampPos(it); syncEl(it,el);
-  },()=>{if(moved)commit()});
-});
-/* drag on empty space (page background or the grey area around the page) to move the view, like a finger on iPad */
+    let dx=(ev.clientX-sx)/zoom,dy=(ev.clientY-sy)/zoom;
+    if(ev.shiftKey||o.copy){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0}   // Shift (or copy-drag) locks the direction
+    items.forEach((it,i)=>{it.x=st[i][0]+dx;it.y=st[i][1]+dy;clampPos(it);syncEl(it,elMap.get(it.id))});
+  },()=>{
+    if(moved)commit();
+    else if(o.copy){items.forEach(it=>removeQuiet(it.id));setSel(o.orig||[])}
+    else if(o.collapseTo)setSel([o.collapseTo]);
+  });
+}
+function startBand(e){
+  const mod=e.ctrlKey||e.metaKey,base=mod?[...selSet]:[]; if(!mod)setSel([]);
+  const p0=toPaper(e.clientX,e.clientY),band=document.createElement('div'); band.className='band'; paper.appendChild(band);
+  let moved=false,last='';
+  trackPointer(ev=>{
+    const p=toPaper(ev.clientX,ev.clientY),x=Math.min(p0.x,p.x),y=Math.min(p0.y,p.y),w=Math.abs(p.x-p0.x),h=Math.abs(p.y-p0.y);
+    if(!moved&&w*zoom<4&&h*zoom<4)return; moved=true;
+    band.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';
+    const pr=paper.getBoundingClientRect(),hit=curPage().items.filter(it=>{
+      const r=elMap.get(it.id).getBoundingClientRect(),l=(r.left-pr.left)/zoom,t=(r.top-pr.top)/zoom,rr=(r.right-pr.left)/zoom,bb=(r.bottom-pr.top)/zoom;
+      return l<x+w&&rr>x&&t<y+h&&bb>y;
+    }).map(i=>i.id);
+    const ids=[...new Set([...base,...hit])],key=ids.join(); if(key!==last){last=key;setSel(ids)}
+  },()=>band.remove());
+}
+/* drag on empty space (page background or the grey area around it) to move the view, like a finger on iPad; Ctrl / Cmd + drag is the band selection */
 scroller.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest('.item')||e.target.closest('input,textarea,select,button,.menu'))return;
+  if(e.ctrlKey||e.metaKey)return;                                                // Ctrl / Cmd: band selection
   if(ink.tool==='lasso'&&paper.contains(e.target))return;                       // the lasso tool owns drags on the page
   const r=scroller.getBoundingClientRect();
   if(e.clientX-r.left>=scroller.clientWidth||e.clientY-r.top>=scroller.clientHeight)return;   // native scrollbar
@@ -1056,9 +1141,11 @@ function sws(list,cur,key,scope=''){return list.map(c=>`<button class="sw${c.toL
 function segBtns(opts,cur,key,scope=''){return`<div class="seg">${opts.map(([v,n])=>`<button class="${cur===v?'on':''}" data-set="${key}" ${scope?`data-scope="${scope}"`:''} data-val="${v}">${n}</button>`).join('')}</div>`}
 const COMMON=`<span class="sep"></span><button class="ib" data-act="dup" title="复制 (Ctrl+D)">复制</button><button class="ib" data-act="top" title="移到最上层">置顶</button><button class="ib" data-act="up" title="上移一层">上移</button><button class="ib" data-act="down" title="下移一层">下移</button><button class="ib" data-act="bottom" title="移到最下层">置底</button><button class="ib" data-act="del" title="删除 (Delete)">删除</button>`;
 function fontSelect(cur){return`<select data-set="font">${Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v.n}</option>`).join('')}</select>`}
+function multiPanel(){return'<span class="tag">已选 '+selSet.size+' 项</span><span class="sep"></span><button class="ib" data-act="dup">复制</button><button class="ib" data-act="top">置顶</button><button class="ib" data-act="up">上移</button><button class="ib" data-act="down">下移</button><button class="ib" data-act="bottom">置底</button><button class="ib" data-act="del">删除</button><span style="color:var(--mute)">方向键移动 · Ctrl+C / V 复制粘贴</span>'}
 function renderInspector(){
   const it=sel(),p=curPage(); let h='';
   if(ink.tool==='lasso'){insp.innerHTML='<span class="tag">笔迹</span>'+lassoControls();return}
+  if(selSet.size>1){insp.innerHTML=multiPanel();return}
   if(!it){
     h=`<span class="tag">页面</span><div class="g"><b>纸色</b>${sws(PAPER_COLORS,p.bg.color,'color','page')}<input type="color" data-set="color" data-scope="page" value="${p.bg.color}"></div>
     <span class="sep"></span><div class="g"><b>纹理</b>${segBtns([['none','空白'],['dots','点阵'],['grid','方格'],['lines','横线']],p.bg.grid,'grid','page')}</div>
@@ -1101,6 +1188,7 @@ insp.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]'); if(!a)return; const it=sel(),act=a.dataset.act;
   if(act==='bgimg')return $('#fileBg').click();
   if(act==='bgclear'){curPage().bg.img=null;paperBg(curPage().bg);commit();return renderInspector()}
+  if(selSet.size>1&&['del','dup','up','down','top','bottom'].includes(act)){const list=sels();if(act==='del')deleteSelected();else if(act==='dup')dupMany(list);else moveLayerMany(list,act);return}
   if(!it)return;
   if(act==='del')deleteItem(it.id);
   else if(act==='dup')dupItem(it);
@@ -1117,11 +1205,9 @@ const S=()=>state.settings;
 function renderSide(){
   const s=S();
   $('#noteSw').innerHTML=sws(NOTE_COLORS,s.color,'color')+`<input type="color" id="noteCustom" value="${s.color}" title="自选颜色">`;
-  $('#sizeSeg').innerHTML=Object.entries(SIZES).map(([k,v])=>`<button class="${s.size===k?'on':''}" data-v="${k}">${v.n}</button>`).join('');
-  $('#fontSel').innerHTML=Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${s.font===k?' selected':''}>${v.n}</option>`).join('');
   // patterns
   let g=`<button class="pt${!s.pat?' on':''}" data-pat="" title="无花纹">无</button>`;
-  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${s.patTone}`);
+  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${autoTone(s.color)}`);
     g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="${p.n}" style='background-color:${s.color};background-image:url("${u}");background-size:22px'></button>`});
   state.lib.patterns.forEach(id=>{g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="我的花纹" style='background-image:url("${getAsset(id)}");background-size:cover'><i class="rm" data-rmpat="${id}">×</i></button>`});
   g+=`<button class="pt up" id="patUp" title="上传图片作为花纹">＋</button>`;
@@ -1130,9 +1216,7 @@ function renderSide(){
   $('#patOp').value=s.patOp;$('#patOp').disabled=!has;$('#patOpV').textContent=Math.round(s.patOp*100)+'%';
   $('#patSize').value=s.patSize;$('#patSizeV').textContent=s.patSize+'px';
   $('#patSizeBox').style.display=has&&s.patFit==='tile'?'':'none';
-  $('#toneBox').style.display=isB?'':'none';
   $$('#fitSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patFit));
-  $$('#toneSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patTone));
   renderPreview(); renderShelf();
 }
 function miniEl(it,mw,mh){
@@ -1180,8 +1264,6 @@ const set=(k,v,full=true)=>{S()[k]=v;full?renderSide():renderPreview();markDirty
 $('#noteSw').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b)set('color',b.dataset.val)});
 $('#noteSw').addEventListener('input',e=>{if(e.target.id==='noteCustom'){S().color=e.target.value;renderPreview();markDirty()}});
 $('#noteSw').addEventListener('change',e=>{if(e.target.id==='noteCustom')renderSide()});
-$('#sizeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('size',b.dataset.v)});
-$('#fontSel').addEventListener('change',e=>set('font',e.target.value));
 $('#patGrid').addEventListener('click',e=>{
   const rm=e.target.closest('[data-rmpat]');
   if(rm){const id=rm.dataset.rmpat;state.lib.patterns=state.lib.patterns.filter(x=>x!==id);if(S().pat===id)S().pat=null;renderSide();markDirty();return}
@@ -1191,7 +1273,6 @@ $('#patGrid').addEventListener('click',e=>{
 $('#patOp').addEventListener('input',e=>{set('patOp',+e.target.value,false);$('#patOpV').textContent=Math.round(S().patOp*100)+'%'});
 $('#patSize').addEventListener('input',e=>{set('patSize',+e.target.value,false);$('#patSizeV').textContent=S().patSize+'px'});
 $('#fitSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patFit',b.dataset.v)});
-$('#toneSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patTone',b.dataset.v)});
 $('#favNow').onclick=()=>{const n=makeNote();addShelf({color:n.color,pat:n.pat,patOp:n.patOp,patFit:n.patFit,patSize:n.patSize,font:n.font,fs:n.fs,w:n.w,h:n.h});toast('已收藏到便签库')};
 $('#filePat').addEventListener('change',async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f)return;
@@ -1280,7 +1361,7 @@ $('#dkTape').onclick=e=>openPop('tape',e.currentTarget);
 $('#dkTxt').addEventListener('pointerdown',e=>paletteDrag(e,()=>makeText()));
 $('#dkDate').addEventListener('pointerdown',e=>paletteDrag(e,()=>{
   const d=new Date(),p=n=>String(n).padStart(2,'0');
-  return makeText({text:`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]}`,style:'stamp',fs:20,w:230,tc:'#1a1a1a',rot:0,font:'serif'});
+  return makeText({text:`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]}`,style:'plain',fs:20,w:230,tc:'#77746e',rot:0,font:'serif'});
 }));
 $('#fileImg').addEventListener('change',async e=>{
   const fs=[...e.target.files]; e.target.value=''; let n=0;
@@ -1349,7 +1430,8 @@ $('#menu').addEventListener('click',async e=>{
   else if(m==='import')$('#fileImport').click();
   else if(m==='focus')toggleFocus();
   else if(m==='drive')openDriveSetup();
-  else if(m==='keys')modal({title:'快捷键',body:`<p><kbd>Delete</kbd> 删除选中 &nbsp; <kbd>Enter</kbd> 编辑文字 &nbsp; <kbd>Esc</kbd> 取消选中<br>
+  else if(m==='keys')modal({title:'快捷键',body:`<p>多选:<kbd>Ctrl</kbd>+点击,或在空白处拖出方框。复制粘贴:<kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd>,也可以直接粘贴别处复制的文字和图片。<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+拖动:沿水平或垂直方向复制一份。<kbd>Shift</kbd>+拖动:锁定方向。<kbd>Ctrl</kbd>+<kbd>A</kbd> 全选。</p>
+    <p><kbd>Delete</kbd> 删除选中 &nbsp; <kbd>Enter</kbd> 编辑文字 &nbsp; <kbd>Esc</kbd> 取消选中<br>
     <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> 撤销 &nbsp; <kbd>Shift</kbd>+<kbd>Z</kbd> 重做 &nbsp; <kbd>Ctrl</kbd>+<kbd>D</kbd> 复制<br>
     方向键 微调位置(加 <kbd>Shift</kbd> 移动更多) &nbsp; <kbd>[</kbd> <kbd>]</kbd> 旋转<br>
     旋转时按住 <kbd>Shift</kbd> 每 15° 吸附 &nbsp; <kbd>Ctrl</kbd>+<kbd>＋</kbd>/<kbd>−</kbd> 分档缩放 &nbsp; <kbd>Ctrl</kbd>+<kbd>0</kbd> 适应页面 &nbsp; <kbd>F</kbd> 专注模式(收起所有工具栏)<br>
@@ -1381,6 +1463,15 @@ document.addEventListener('keydown',e=>{
   if(!mod&&!e.altKey&&k==='f'){toggleFocus();return}
   if(!mod&&!e.altKey&&k==='l'){setTool(ink.tool==='lasso'?'select':'lasso');return}
   if(lasso.sel.length&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();deleteSel();return}
+  if(mod&&k==='a'){e.preventDefault();setSel(curPage().items.map(i=>i.id));return}
+  if(selSet.size>1){
+    const list=sels(),st=e.shiftKey?10:1;
+    if(mod&&k==='d'){e.preventDefault();dupMany(list);return}
+    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteSelected();return}
+    if(e.key==='Escape'){setSel([]);return}
+    if(e.key.startsWith('Arrow')){e.preventDefault();const dx=e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,dy=e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0;list.forEach(i=>{i.x+=dx;i.y+=dy;syncEl(i,elMap.get(i.id))});commitSoon()}
+    return;
+  }
   const it=sel(); if(!it)return;
   const el=elMap.get(it.id),step=e.shiftKey?10:1;
   if(mod&&k==='d'){e.preventDefault();dupItem(it)}
@@ -1396,7 +1487,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pagehide',()=>{clearTimeout(tLocal);saveLocal()});
 
 /* ---------- boot ---------- */
-function applyLoaded(d){state=hydrate(d);selId=null;resetHistory();renderAll()}
+function applyLoaded(d){state=hydrate(d);selSet.clear();selId=null;resetHistory();renderAll()}
 function renderAll(){
   $('#jTitle').value=state.title;document.title=(state.title||'手账')+' · Journal';
   renderSide();renderTabs();renderPage();renderInspector();

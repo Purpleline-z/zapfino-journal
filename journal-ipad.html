@@ -272,7 +272,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
 <header class="top">
   <div class="brand">Journal</div>
   <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
-  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v4 · 12-04</span>
+  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v5 · 12-04</span>
   <div class="spacer"></div>
   <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
   <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
@@ -301,10 +301,6 @@ body.inking .paper,body.inking .item{cursor:crosshair}
       <p class="hint">按住便签拖到右边的页面,或点一下直接放入</p>
       <div class="lab">颜色</div>
       <div class="row" id="noteSw"></div>
-      <div class="lab">尺寸</div>
-      <div class="seg" id="sizeSeg"></div>
-      <div class="lab">字体</div>
-      <select id="fontSel"></select>
     </section>
 
     <section class="card">
@@ -316,8 +312,6 @@ body.inking .paper,body.inking .item{cursor:crosshair}
       <div class="seg" id="fitSeg"><button data-v="tile">平铺</button><button data-v="cover">铺满</button></div>
       <div id="patSizeBox"><div class="lab">平铺大小 <b id="patSizeV" style="font-weight:300"></b></div>
       <input type="range" id="patSize" min="10" max="180" step="2"></div>
-      <div id="toneBox"><div class="lab">内置花纹颜色</div>
-      <div class="seg" id="toneSeg"><button data-v="light">浅</button><button data-v="dark">深</button></div></div>
     </section>
 
     <section class="card" style="border-bottom:0">
@@ -389,14 +383,13 @@ function lum(h){const[r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:
 const autoText=h=>lum(h)<.25?'#ffffff':'#3b3250';
 
 /* ---------- constants ---------- */
-const NOTE_COLORS=['#F6E7A1','#F2C9D3','#CFE3B4','#C9C0EE','#B7E3DF','#BCD3F2','#F5CDB0','#E6E2DA','#FFFFFF','#2B2B2B'];
+const NOTE_COLORS=['#F6E7A1','#F2C9D3','#CFE3B4','#C9C0EE','#B7E3DF','#BCD3F2','#E6E2DA','#FFFFFF','#2B2B2B'];
 const PAPER_COLORS=['#FFFFFF','#FAF8F4','#F1F0EC','#E9EEF1','#EFE9E4','#DAD6CE','#1d1d1f'];
 const TAPE_COLORS=['#E8C9CF','#EAD9A0','#BFD8C8','#BCCDE6','#D3C8E8','#E3C4A8'];
 const SIZES={S:{w:150,h:150,fs:16,n:'小'},M:{w:210,h:210,fs:19,n:'中'},L:{w:300,h:300,fs:24,n:'大'},W:{w:300,h:170,fs:20,n:'长条'}};
 const FONTS={
   serif:{n:'宋体 / Garamond',css:'"EB Garamond",Garamond,"Noto Serif SC","Songti SC","STSong","SimSun",serif',w:300},
-  script:{n:'花体 / Zapfino',css:'Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive',w:400},
-  sans:{n:'黑体 / Helvetica',css:'"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif',w:300}
+  script:{n:'花体 / Zapfino',css:'Zapfino,"Pinyon Script","Snell Roundhand","Noto Serif SC","Songti SC",cursive',w:400}
 };
 const fontOf=k=>FONTS[k]||FONTS.serif;
 const EMOJI={
@@ -427,7 +420,7 @@ const curPage=()=>state.pages[state.cur];
 function getAsset(id){if(!id)return'';if(id.startsWith('b:'))return builtinUrl(id);return state.assets[id]||''}
 function hydrate(d){
   const s=newState(); Object.assign(s,d);
-  s.settings={...DEFAULT_SETTINGS,...(d.settings||{})};
+  s.settings={...DEFAULT_SETTINGS,...(d.settings||{}),size:'M'};
   s.lib={images:[],patterns:[],...(d.lib||{})}; s.assets=d.assets||{}; s.shelf=d.shelf||[];
   if(!s.pages||!s.pages.length)s.pages=[newPage('第 1 页')];
   if(!Array.isArray(s.tapes))s.tapes=defaultTapes();
@@ -681,7 +674,8 @@ function fileToAsset(file,maxDim=1200){
 }
 
 /* ---------- item factories ---------- */
-function patRef(S){if(!S.pat)return null;return S.pat.startsWith('b:')?`${S.pat}:${S.patTone}`:S.pat}
+const autoTone=c=>lum(c)>.88?'dark':'light';
+function patRef(S){if(!S.pat)return null;return S.pat.startsWith('b:')?`${S.pat}:${autoTone(S.color)}`:S.pat}
 function makeNote(o={}){const S=state.settings,z=SIZES[S.size]||SIZES.M;
   return{id:uid(),type:'note',x:0,y:0,w:z.w,h:z.h,rot:0,color:S.color,pat:patRef(S),patOp:S.patOp,patFit:S.patFit,patSize:S.patSize,font:S.font,fs:z.fs,tc:null,text:'',...o}}
 const makeEmoji=(ch,o={})=>({id:uid(),type:'emoji',ch,x:0,y:0,w:80,h:80,rot:0,op:1,tc:'#1a1a1a',...o});
@@ -1337,11 +1331,9 @@ const S=()=>state.settings;
 function renderSide(){
   const s=S();
   $('#noteSw').innerHTML=sws(NOTE_COLORS,s.color,'color')+`<input type="color" id="noteCustom" value="${s.color}" title="自选颜色">`;
-  $('#sizeSeg').innerHTML=Object.entries(SIZES).map(([k,v])=>`<button class="${s.size===k?'on':''}" data-v="${k}">${v.n}</button>`).join('');
-  $('#fontSel').innerHTML=Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${s.font===k?' selected':''}>${v.n}</option>`).join('');
   // patterns
   let g=`<button class="pt${!s.pat?' on':''}" data-pat="" title="无花纹">无</button>`;
-  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${s.patTone}`);
+  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${autoTone(s.color)}`);
     g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="${p.n}" style='background-color:${s.color};background-image:url("${u}");background-size:22px'></button>`});
   state.lib.patterns.forEach(id=>{g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="我的花纹" style='background-image:url("${getAsset(id)}");background-size:cover'><i class="rm" data-rmpat="${id}">×</i></button>`});
   g+=`<button class="pt up" id="patUp" title="上传图片作为花纹">＋</button>`;
@@ -1350,9 +1342,7 @@ function renderSide(){
   $('#patOp').value=s.patOp;$('#patOp').disabled=!has;$('#patOpV').textContent=Math.round(s.patOp*100)+'%';
   $('#patSize').value=s.patSize;$('#patSizeV').textContent=s.patSize+'px';
   $('#patSizeBox').style.display=has&&s.patFit==='tile'?'':'none';
-  $('#toneBox').style.display=isB?'':'none';
   $$('#fitSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patFit));
-  $$('#toneSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.patTone));
   renderPreview(); renderShelf();
 }
 function miniEl(it,mw,mh){
@@ -1400,8 +1390,6 @@ const set=(k,v,full=true)=>{S()[k]=v;full?renderSide():renderPreview();markDirty
 $('#noteSw').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b)set('color',b.dataset.val)});
 $('#noteSw').addEventListener('input',e=>{if(e.target.id==='noteCustom'){S().color=e.target.value;renderPreview();markDirty()}});
 $('#noteSw').addEventListener('change',e=>{if(e.target.id==='noteCustom')renderSide()});
-$('#sizeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('size',b.dataset.v)});
-$('#fontSel').addEventListener('change',e=>set('font',e.target.value));
 $('#patGrid').addEventListener('click',e=>{
   const rm=e.target.closest('[data-rmpat]');
   if(rm){const id=rm.dataset.rmpat;state.lib.patterns=state.lib.patterns.filter(x=>x!==id);if(S().pat===id)S().pat=null;renderSide();markDirty();return}
@@ -1411,7 +1399,6 @@ $('#patGrid').addEventListener('click',e=>{
 $('#patOp').addEventListener('input',e=>{set('patOp',+e.target.value,false);$('#patOpV').textContent=Math.round(S().patOp*100)+'%'});
 $('#patSize').addEventListener('input',e=>{set('patSize',+e.target.value,false);$('#patSizeV').textContent=S().patSize+'px'});
 $('#fitSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patFit',b.dataset.v)});
-$('#toneSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set('patTone',b.dataset.v)});
 $('#favNow').onclick=()=>{const n=makeNote();addShelf({color:n.color,pat:n.pat,patOp:n.patOp,patFit:n.patFit,patSize:n.patSize,font:n.font,fs:n.fs,w:n.w,h:n.h});toast('已收藏到便签库')};
 $('#filePat').addEventListener('change',async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f)return;
@@ -1500,7 +1487,7 @@ $('#dkTape').onclick=e=>openPop('tape',e.currentTarget);
 $('#dkTxt').addEventListener('pointerdown',e=>paletteDrag(e,()=>makeText()));
 $('#dkDate').addEventListener('pointerdown',e=>paletteDrag(e,()=>{
   const d=new Date(),p=n=>String(n).padStart(2,'0');
-  return makeText({text:`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]}`,style:'stamp',fs:20,w:230,tc:'#1a1a1a',rot:0,font:'serif'});
+  return makeText({text:`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]}`,style:'plain',fs:20,w:230,tc:'#77746e',rot:0,font:'serif'});
 }));
 $('#fileImg').addEventListener('change',async e=>{
   const fs=[...e.target.files]; e.target.value=''; let n=0;
