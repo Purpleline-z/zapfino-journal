@@ -225,7 +225,7 @@ body.inking .paper{cursor:crosshair}
 <header class="top">
   <div class="brand">Journal</div>
   <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
-  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v1 · 12-04</span>
+  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v2 · 12-04</span>
   <div class="spacer"></div>
   <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
   <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
@@ -408,7 +408,7 @@ const IDB={db:null,
 
 /* ---------- status / toast / modal ---------- */
 const local={state:'idle'};
-const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,dirty:false,cb:null};
+const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,dirty:false,known:new Set(),mt:null,cb:null};
 function setStatus(){
   const chip=$('#status'), txt=$('#statusTxt'); let t='',cls='';
   if(local.state==='saving'){t='停笔后自动保存…';cls='busy'} else if(local.state==='fail'){t='本机保存失败';cls='bad'} else {t='已保存到本机'}
@@ -519,8 +519,25 @@ async function driveCreate(payload){
   const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${b}--`;
   return (await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();
 }
-const driveUpdate=(id,payload)=>driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:payload});
+const driveUpdate=(id,payload)=>driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&fields=modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:payload});
 
+/* ---------- non-destructive merge: a stale page must never wipe what another device (e.g. the phone page) added ---------- */
+const isDefaultTape=t=>/^tp\d$/.test(t.id);
+function addKnown(d){(d.pages||[]).forEach(p=>(p.items||[]).forEach(i=>drive.known.add(i.id)))}
+function snapKnown(remote){drive.known=new Set();state.pages.forEach(p=>p.items.forEach(i=>drive.known.add(i.id)));if(remote)addKnown(remote)}
+function mergeLibs(src){   // image library + tapes: union (src = a journal-shaped object)
+  let n=0; const ra=src.assets||{}, need=id=>{if(id&&ra[id]&&!state.assets[id])state.assets[id]=ra[id]};
+  const miss=((src.lib&&src.lib.images)||[]).filter(id=>!state.lib.images.includes(id));
+  miss.forEach(need); if(miss.length){state.lib.images=[...miss,...state.lib.images];n+=miss.length}
+  (Array.isArray(src.tapes)?src.tapes:[]).forEach(t=>{if(!isDefaultTape(t)&&!state.tapes.some(x=>x.id===t.id)){need(t.img);state.tapes.push(t);n++}});
+  return n;
+}
+function mergeFromRemote(remote){   // plus items that appeared on the remote after the last sync (never ones deleted here)
+  let n=mergeLibs(remote); const ra=remote.assets||{}, need=id=>{if(id&&ra[id]&&!state.assets[id])state.assets[id]=ra[id]};
+  (remote.pages||[]).forEach(rp=>{const lp=state.pages.find(p=>p.id===rp.id); if(!lp)return;
+    (rp.items||[]).forEach(it=>{if(!drive.known.has(it.id)&&!lp.items.some(i=>i.id===it.id)){need(it.src);need(it.img);need(it.pat);lp.items.push(it);n++}})});
+  return n;
+}
 async function saveDrive(){
   if(!drive.connected)return;
   if(drive.saving){drive.again=true;return}
@@ -528,9 +545,15 @@ async function saveDrive(){
   try{
     if(!state.updatedAt)state.updatedAt=Date.now();
     drive.dirty=false;
+    if(!drive.fileId){const f=await driveFind();drive.fileId=f?f.id:null;if(f)drive.mt=f.modifiedTime}
+    if(drive.fileId&&drive.mt){   // changed elsewhere since we last saw it? pull what was added there before overwriting
+      const mt=(await(await driveFetch(`https://www.googleapis.com/drive/v3/files/${drive.fileId}?fields=modifiedTime`)).json()).modifiedTime;
+      if(mt!==drive.mt){const remote=await driveRead(drive.fileId),n=mergeFromRemote(remote);addKnown(remote);
+        if(n){renderPage();if(popKind)renderPop();toast('已合并其他设备添加的 '+n+' 项内容')}}
+    }
     const payload=JSON.stringify(serialize());
-    if(!drive.fileId){const f=await driveFind();drive.fileId=f?f.id:null}
-    if(drive.fileId)await driveUpdate(drive.fileId,payload); else drive.fileId=(await driveCreate(payload)).id;
+    if(drive.fileId)drive.mt=(await(await driveUpdate(drive.fileId,payload)).json()).modifiedTime; else{const c=await driveCreate(payload);drive.fileId=c.id;drive.mt=null}
+    snapKnown();
     drive.state=drive.dirty?'pending':'synced';   // edited while uploading -> still pending
   }catch(e){console.warn(e);drive.dirty=true;drive.state=e.message==='auth'?'expired':'error'}
   drive.saving=false;
@@ -542,9 +565,16 @@ async function syncOnConnect(){
   try{
     const f=await driveFind();
     if(f){
-      drive.fileId=f.id; const remote=await driveRead(f.id);
-      if((remote.updatedAt||0)>(state.updatedAt||0)){applyLoaded(remote);await saveLocal();toast('已从 Google Drive 载入手账');drive.state='synced'}
-      else await saveDrive();
+      drive.fileId=f.id; drive.mt=f.modifiedTime; const remote=await driveRead(f.id);
+      if((remote.updatedAt||0)>(state.updatedAt||0)){
+        const mine={assets:state.assets,lib:state.lib,tapes:state.tapes};          // whatever only exists here is kept too
+        applyLoaded(remote); const n=mergeLibs(mine); snapKnown(remote);
+        await saveLocal(); if(n){renderPage();await saveDrive()}else drive.state='synced';
+        toast('已从 Google Drive 载入手账 · 图片库 '+state.lib.images.length+' 张'+(n?'(并保留了本机的 '+n+' 项)':''));
+      }else{
+        const n=mergeLibs(remote); snapKnown(remote); if(n)renderPage();
+        await saveDrive(); toast('已同步 · 图片库 '+state.lib.images.length+' 张'+(n?'(合并了 Drive 里的 '+n+' 项)':''));
+      }
     }else{await saveDrive();toast('已在 Drive 里创建 '+NAME)}
   }catch(e){console.warn(e);drive.state=e.message==='auth'?'expired':'error'}
   setStatus();
