@@ -107,6 +107,7 @@ select{border:1px solid var(--line2);border-radius:2px;padding:5px 8px;backgroun
 .insp .tag{font-style:italic;font-size:16px;min-width:44px}
 .scroller{flex:1;display:flex;overflow:auto;padding:32px;min-height:0;background:#e9e8e4}
 .scroller.over{box-shadow:inset 0 0 0 1px var(--ink)}
+.scroller{cursor:grab}.scroller.panning,.scroller.panning *{cursor:grabbing!important}
 .wrap{margin:auto;position:relative;flex:none}
 .paper{position:absolute;left:0;top:0;width:1280px;height:860px;transform-origin:0 0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08),0 22px 60px rgba(0,0,0,.16);background-color:#fff}
 .bgimg{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none}
@@ -981,6 +982,17 @@ paper.addEventListener('pointerdown',e=>{
     if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<3)return; moved=true;
     it.x=x0+(ev.clientX-sx)/zoom; it.y=y0+(ev.clientY-sy)/zoom; clampPos(it); syncEl(it,el);
   },()=>{if(moved)commit()});
+});
+/* drag on empty space (page background or the grey area around the page) to move the view, like a finger on iPad */
+scroller.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('.item')||e.target.closest('input,textarea,select,button,.menu'))return;
+  if(ink.tool==='lasso'&&paper.contains(e.target))return;                       // the lasso tool owns drags on the page
+  const r=scroller.getBoundingClientRect();
+  if(e.clientX-r.left>=scroller.clientWidth||e.clientY-r.top>=scroller.clientHeight)return;   // native scrollbar
+  e.preventDefault();
+  let lx=e.clientX,ly=e.clientY;
+  scroller.classList.add('panning');
+  trackPointer(ev=>{scroller.scrollLeft-=ev.clientX-lx;scroller.scrollTop-=ev.clientY-ly;lx=ev.clientX;ly=ev.clientY},()=>scroller.classList.remove('panning'));
 });
 function startResize(e,it,el){
   const sx=e.clientX,sy=e.clientY,w0=it.w,h0=it.h,x0=it.x,y0=it.y,fs0=it.fs;
