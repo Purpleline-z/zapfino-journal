@@ -9,6 +9,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#fbfaf7;color:#1a1a1a;font:13px/1.5 -apple-system,"Noto Serif SC",serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #hud{position:fixed;left:12px;top:12px;background:rgba(251,250,247,.92);border:1px solid #c9c6bd;padding:8px 10px;max-width:330px;pointer-events:none;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#tg{position:fixed;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:92vw}#tg button{font:inherit;padding:6px 10px;border:1px solid #1a1a1a;background:#fbfaf7;color:#1a1a1a}#tg button.off{background:#1a1a1a;color:#fbfaf7}
 #clr{position:fixed;right:12px;top:12px;font:inherit;padding:6px 14px;border:1px solid #1a1a1a;background:#fbfaf7;color:#1a1a1a}
 </style>
 </head>
@@ -16,6 +17,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 <canvas id="c"></canvas>
 <div id="hud"></div>
 <button id="clr">清除</button>
+<div id="tg"></div>
 <script>
 /* Raw pointer-event diagnostic. Draws exactly what the browser delivers, nothing is filtered or smoothed.
    Write some Chinese with the Pencil at the angles that fail in the journal, then read the counters. */
@@ -24,10 +26,15 @@ function fit(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=inner
 addEventListener('resize',fit);fit();
 const R={pdPen:0,pdTouch:0,pdMouse:0,tsStylus:0,tsDirect:0,mouse:0,tcancel:0};
 const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0,air:0};
+const F={pd:true,cap:true,hud:true,ta:false};   // switches: what the journal does vs. a bare page
+const FL={pd:'阻止默认行为',cap:'捕获指针',hud:'实时刷新数字',ta:'全页禁用手势'};
+const tg=document.getElementById('tg');
+function drawTg(){tg.innerHTML='';for(const k in F){const b=document.createElement('button');b.textContent=FL[k]+(F[k]?':开':':关');b.className=F[k]?'':'off';b.onclick=()=>{F[k]=!F[k];if(k==='ta'){document.documentElement.style.touchAction=document.body.style.touchAction=F.ta?'none':''}drawTg();show(true)};tg.appendChild(b)}
+ const r=document.createElement('button');r.textContent='刷新数字';r.onclick=()=>show(true);tg.appendChild(r)}
 const log=[];const active=new Map();let last='',seq=0,lastUp=0;
 const say=s=>{log.unshift(s);if(log.length>9)log.pop()};
-function show(){hud.textContent=
-`笔按下 ${N.penDown}   手指按下 ${N.touchDown}
+function show(force){if(!F.hud&&!force)return;hud.textContent=
+`开关:${Object.keys(F).map(k=>FL[k]+(F[k]?'开':'关')).join(' / ')}\n笔按下 ${N.penDown}   手指按下 ${N.touchDown}
 抬起 ${N.up}   取消(cancel) ${N.cancel}   极短笔画 ${N.tiny}
 移动事件 ${N.move}   其中悬空(压力0) ${N.air}
 全页原始事件:pointerdown 笔${R.pdPen}/手指${R.pdTouch}/鼠标${R.pdMouse}  touchstart 笔${R.tsStylus}/手指${R.tsDirect}  mousedown ${R.mouse}  touchcancel ${R.tcancel}
@@ -36,8 +43,8 @@ function show(){hud.textContent=
 ${log.join('\n')}`}
 const col=t=>t==='pen'?'#1a1a1a':t==='touch'?'#c0392b':'#2f4b7c';
 cv.addEventListener('pointerdown',e=>{
-  e.preventDefault();N.down++;e.pointerType==='pen'?N.penDown++:e.pointerType==='touch'&&N.touchDown++;
-  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  if(F.pd)e.preventDefault();N.down++;e.pointerType==='pen'?N.penDown++:e.pointerType==='touch'&&N.touchDown++;
+  if(F.cap)try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const now=performance.now(),gap=lastUp?Math.round(now-lastUp):0;seq++;
   active.set(e.pointerId,{x:e.clientX,y:e.clientY,moves:0,air:0,t:e.pointerType,t0:now,pmax:e.pressure,seq,gap});
   ctx.fillStyle='#7a7a72';ctx.font='11px -apple-system,sans-serif';ctx.fillText(seq+(gap?'·'+gap:''),e.clientX+6,e.clientY-6);
@@ -73,7 +80,7 @@ addEventListener('touchstart',e=>{for(const t of e.changedTouches)t.touchType===
 addEventListener('touchcancel',()=>{R.tcancel++;show()},{capture:true,passive:true});
 addEventListener('mousedown',()=>{R.mouse++;show()},true);
 document.getElementById('clr').onclick=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);Object.keys(N).forEach(k=>N[k]=0);Object.keys(R).forEach(k=>R[k]=0);log.length=0;last='';seq=0;lastUp=0;show()};
-show();
+drawTg();show(true);
 </script>
 </body>
 </html>
