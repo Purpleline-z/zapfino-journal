@@ -272,7 +272,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
 <header class="top">
   <div class="brand">Journal</div>
   <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
-  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v5 · 12-04</span>
+  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v6 · 12-04</span>
   <div class="spacer"></div>
   <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
   <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
@@ -298,7 +298,6 @@ body.inking .paper,body.inking .item{cursor:crosshair}
     <section class="card">
       <h3>新便签</h3>
       <div class="pv" id="pv" title="按住拖到右边"></div>
-      <p class="hint">按住便签拖到右边的页面,或点一下直接放入</p>
       <div class="lab">颜色</div>
       <div class="row" id="noteSw"></div>
     </section>
@@ -1330,10 +1329,10 @@ insp.addEventListener('click',e=>{
 const S=()=>state.settings;
 function renderSide(){
   const s=S();
-  $('#noteSw').innerHTML=sws(NOTE_COLORS,s.color,'color')+`<input type="color" id="noteCustom" value="${s.color}" title="自选颜色">`;
+  $('#noteSw').innerHTML=sws(NOTE_COLORS.filter(c=>c!=='#2B2B2B'),s.color,'color')+`<input type="color" id="noteCustom" value="${s.color}" title="自选颜色">`;
   // patterns
   let g=`<button class="pt${!s.pat?' on':''}" data-pat="" title="无花纹">无</button>`;
-  PATTERNS.forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${autoTone(s.color)}`);
+  PATTERNS.filter(p=>p.id==='dots'||p.id==='grid').forEach(p=>{const id='b:'+p.id,u=builtinUrl(`${id}:${autoTone(s.color)}`);
     g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="${p.n}" style='background-color:${s.color};background-image:url("${u}");background-size:22px'></button>`});
   state.lib.patterns.forEach(id=>{g+=`<button class="pt${s.pat===id?' on':''}" data-pat="${id}" title="我的花纹" style='background-image:url("${getAsset(id)}");background-size:cover'><i class="rm" data-rmpat="${id}">×</i></button>`});
   g+=`<button class="pt up" id="patUp" title="上传图片作为花纹">＋</button>`;
