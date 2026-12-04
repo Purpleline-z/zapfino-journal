@@ -137,7 +137,7 @@ select{border:1px solid var(--line2);border-radius:2px;padding:5px 8px;backgroun
 .tile.up{border:1px dashed var(--line2);font-size:20px;cursor:pointer}
 .tilet{width:90px;height:38px;display:grid;place-items:center;touch-action:none;cursor:grab;border:1px solid transparent;background:none;padding:0}
 .tilet:hover{background:#f4f3f0}
-.tilet .tp{width:74px;height:22px;clip-path:var(--zig);pointer-events:none}
+.tilet .tp{width:74px;height:22px;pointer-events:none}
 :root{--zig:polygon(0 0,2.5% 12%,0 25%,2.5% 37%,0 50%,2.5% 62%,0 75%,2.5% 87%,0 100%,100% 100%,97.5% 87%,100% 75%,97.5% 62%,100% 50%,97.5% 37%,100% 25%,97.5% 12%,100% 0)}
 
 /* ---------- items on paper ---------- */
@@ -174,7 +174,7 @@ select{border:1px solid var(--line2);border-radius:2px;padding:5px 8px;backgroun
 .t-image[data-frame=polaroid] .frame{background:#fff;padding:9px 9px 34px;box-shadow:0 2px 10px rgba(0,0,0,.22)}
 .t-image[data-frame=round] .frame{border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .t-image[data-frame=circle] .frame{border-radius:50%;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.2)}
-.tapebody{width:100%;height:100%;clip-path:var(--zig)}
+.tapebody{width:100%;height:100%}
 .t-tape{filter:drop-shadow(0 1px 1px rgba(0,0,0,.14))}
 
 /* modal / toast */
@@ -236,12 +236,33 @@ input[type=range]{height:36px}.insp input[type=range]{width:130px}
 .hd-rot{margin-left:-8px}
 @media (hover:none){.rm{display:block;width:24px;height:24px;font-size:15px;line-height:21px}}
 @media (max-width:900px){.chip span{display:none}.brand{font-size:26px}.title{width:150px;margin-left:6px}}
+/* never select or long-press-menu anything on the canvas (palm / long-press made a blue selection box) */
+.scroller,.scroller *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.scroller .item.editing .edit,.scroller .item.editing .edit *{-webkit-user-select:text;user-select:text}
+input,textarea,select,.edit{-webkit-user-select:text;user-select:text}
+canvas,img{-webkit-user-drag:none}
 /* ink layers */
 .inkwrap{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .inkwrap.pink{z-index:2000}
 .inkwrap canvas{position:absolute;inset:0;width:100%;height:100%}
 .ink-m{opacity:.42;mix-blend-mode:multiply}
 body.inking .paper,body.inking .item{cursor:crosshair}
+/* tidy mode: reorder / delete saved tapes and notes */
+.tilet{position:relative}
+.phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.phead h4{margin:0}
+.tiles:not(.editing) .tilet .rm,.shelf:not(.editing) .shelfi .rm{display:none!important}
+.tiles.editing .rm,.shelf.editing .rm{display:block!important}
+.tiles.editing .tilet,.shelf.editing .shelfi{cursor:grab;outline:1px dashed var(--line2);touch-action:none}
+.dragging{opacity:.35}.drop{outline:2px solid var(--ink)!important}
+.cropwrap{position:relative;overflow:hidden;background:#222;margin:4px 0 12px;touch-action:none;cursor:grab;max-width:100%}
+.cropwrap img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.cropwrap>img{opacity:.38}
+.cropframe{position:absolute;left:0;width:100%;overflow:hidden;outline:2px solid #fff}
+.cropz{display:flex;align-items:center;gap:12px}
+/* lasso / marquee for handwriting */
+.selbox{position:absolute;z-index:2100;pointer-events:none;border:1px dashed var(--ink);background:rgba(26,26,26,.05)}
+.lassosvg{position:absolute;inset:0;width:100%;height:100%;z-index:2100;pointer-events:none}
+.lassosvg *{fill:rgba(26,26,26,.06);stroke:#1a1a1a;stroke-width:1.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
 </style>
 </head>
 <body>
@@ -261,6 +282,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
       <button data-m="json">导出备份 (.json)</button>
       <button data-m="import">导入备份</button>
       <button data-m="focus">专注模式 (F)</button>
+      <button data-m="twotap">双指轻点撤销:开</button>
       <button data-m="drive">Drive 设置</button>
       <button data-m="keys">快捷键</button>
     </div>
@@ -296,7 +318,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
     </section>
 
     <section class="card" style="border-bottom:0">
-      <h3>便签库</h3>
+      <h3 style="display:flex;justify-content:space-between;align-items:center">便签库 <button class="btn sm" id="shelfEdit">整理</button></h3>
       <div class="shelf" id="shelf"></div>
       <button class="btn sm" id="favNow">收藏当前样式</button>
       <p class="hint">选中页面上的便签后,也可以在上方工具条收藏它的样式</p>
@@ -312,6 +334,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
         <button class="dk" data-tool="pen">钢笔</button>
         <button class="dk" data-tool="marker">马克笔</button>
         <button class="dk" data-tool="eraser">橡皮</button>
+        <button class="dk" data-tool="lasso">套索</button>
       </div>
       <button class="dk" id="dkImg">图片</button>
       <button class="dk" id="dkStk">贴纸</button>
@@ -336,6 +359,7 @@ body.inking .paper,body.inking .item{cursor:crosshair}
 
 <input type="file" id="fileImg" accept="image/*" multiple>
 <input type="file" id="filePat" accept="image/*">
+<input type="file" id="fileTape" accept="image/*">
 <input type="file" id="fileBg" accept="image/*">
 <input type="file" id="fileImport" accept="application/json,.json">
 <div class="toast" id="toast"></div>
@@ -396,7 +420,8 @@ function builtinUrl(id){ // id = b:name:tone
 /* ---------- state ---------- */
 const DEFAULT_SETTINGS={color:'#F6E7A1',size:'M',font:'serif',pat:null,patTone:'light',patOp:.6,patFit:'tile',patSize:24};
 function newPage(name){return{id:uid(),name,bg:{color:'#FFFFFF',grid:'none',img:null,imgOp:.5},items:[],ink:[]}}
-function newState(){return{v:1,title:'我的手账',updatedAt:0,assets:{},lib:{images:[],patterns:[]},shelf:[],pages:[newPage('第 1 页')],cur:0,settings:{...DEFAULT_SETTINGS}}}
+const defaultTapes=()=>['#E8C9CF','#EAD9A0','#BFD8C8','#BCCDE6','#D3C8E8','#E3C4A8'].map((c,i)=>({id:'tp'+i,color:c}));
+function newState(){return{v:1,tapes:defaultTapes(),title:'我的手账',updatedAt:0,assets:{},lib:{images:[],patterns:[]},shelf:[],pages:[newPage('第 1 页')],cur:0,settings:{...DEFAULT_SETTINGS}}}
 let state=newState();
 const curPage=()=>state.pages[state.cur];
 function getAsset(id){if(!id)return'';if(id.startsWith('b:'))return builtinUrl(id);return state.assets[id]||''}
@@ -405,6 +430,7 @@ function hydrate(d){
   s.settings={...DEFAULT_SETTINGS,...(d.settings||{})};
   s.lib={images:[],patterns:[],...(d.lib||{})}; s.assets=d.assets||{}; s.shelf=d.shelf||[];
   if(!s.pages||!s.pages.length)s.pages=[newPage('第 1 页')];
+  if(!Array.isArray(s.tapes))s.tapes=defaultTapes();
   const fk=k=>FONTS[k]?k:'serif';
   s.settings.font=fk(s.settings.font);
   s.pages.forEach(p=>{p.ink=p.ink||[];p.items.forEach(i=>{if(i.font)i.font=fk(i.font)})});
@@ -413,10 +439,11 @@ function hydrate(d){
 }
 function serialize(){
   const used=new Set(), add=id=>{if(id&&!id.startsWith('b:'))used.add(id)};
-  state.pages.forEach(p=>{add(p.bg.img);p.items.forEach(i=>{add(i.pat);add(i.src)})});
+  state.pages.forEach(p=>{add(p.bg.img);p.items.forEach(i=>{add(i.pat);add(i.src);add(i.img)})});
+  state.tapes.forEach(t=>add(t.img));
   state.shelf.forEach(s=>add(s.pat)); state.lib.images.forEach(add); state.lib.patterns.forEach(add); add(state.settings.pat);
   const assets={}; used.forEach(id=>{if(state.assets[id])assets[id]=state.assets[id]});
-  return{v:1,title:state.title,updatedAt:state.updatedAt,assets,lib:state.lib,shelf:state.shelf,pages:state.pages,cur:state.cur,settings:state.settings};
+  return{v:1,tapes:state.tapes,title:state.title,updatedAt:state.updatedAt,assets,lib:state.lib,shelf:state.shelf,pages:state.pages,cur:state.cur,settings:state.settings};
 }
 
 /* ---------- prefs / local storage (IndexedDB) ---------- */
@@ -461,24 +488,28 @@ const askConfirm=(title,msg,ok='确定')=>modal({title,body:`<p>${msg}</p>`,acti
 
 /* ---------- history & saving ---------- */
 const hist={stack:[],i:-1};
-const snap=()=>JSON.stringify({pages:state.pages,cur:state.cur});
+const cloneItem=it=>{const c={...it};if(it.ink)c.ink=it.ink.slice();return c};
+const clonePage=p=>({...p,bg:{...p.bg},items:p.items.map(cloneItem),ink:(p.ink||[]).slice()});
+const sigOf=()=>JSON.stringify([state.cur,state.pages],(k,v)=>k==='ink'?(v?v.length:0):v);   // cheap: leaves out stroke points
+const snap=()=>({pages:state.pages.map(clonePage),cur:state.cur,sig:sigOf()});
 function resetHistory(){hist.stack=[snap()];hist.i=0;updUndo()}
 function updUndo(){$('#btnUndo').disabled=hist.i<=0;$('#btnRedo').disabled=hist.i>=hist.stack.length-1}
-function commit(){
+function commit(force){
   const s=snap();
-  if(hist.stack[hist.i]!==s){hist.stack=hist.stack.slice(0,hist.i+1);hist.stack.push(s);if(hist.stack.length>40)hist.stack.shift();hist.i=hist.stack.length-1;updUndo()}
+  if(force||!hist.stack[hist.i]||hist.stack[hist.i].sig!==s.sig){hist.stack=hist.stack.slice(0,hist.i+1);hist.stack.push(s);if(hist.stack.length>40)hist.stack.shift();hist.i=hist.stack.length-1;updUndo()}
   markDirty();
 }
 let commitT; const commitSoon=()=>{clearTimeout(commitT);commitT=setTimeout(commit,450)};
-function restore(){const o=JSON.parse(hist.stack[hist.i]);state.pages=o.pages;state.cur=clamp(o.cur,0,o.pages.length-1);selId=null;renderTabs();renderPage();renderInspector();updUndo();markDirty()}
+function restore(){const o=hist.stack[hist.i];state.pages=o.pages.map(clonePage);state.cur=clamp(o.cur,0,o.pages.length-1);selId=null;renderTabs();renderPage();renderInspector();updUndo();markDirty()}
 function undo(){if(hist.i>0){hist.i--;restore()}}
 function redo(){if(hist.i<hist.stack.length-1){hist.i++;restore()}}
 
 let tLocal,tDrive;
+const penBusy=()=>penActive||!!cur||performance.now()-lastPenEvt<1500;   // Pencil down, mid-stroke, or lifted <1.5 s ago
 function markDirty(){
   state.updatedAt=Date.now(); local.state='saving'; setStatus();
-  clearTimeout(tLocal); tLocal=setTimeout(saveLocal,500);
-  if(drive.connected){drive.state='syncing';setStatus();clearTimeout(tDrive);tDrive=setTimeout(saveDrive,2200)}
+  clearTimeout(tLocal); tLocal=setTimeout(function run(){if(penBusy()){tLocal=setTimeout(run,500);return}saveLocal()},700);
+  if(drive.connected){drive.state='syncing';setStatus();clearTimeout(tDrive);tDrive=setTimeout(function run(){if(penBusy()){tDrive=setTimeout(run,600);return}saveDrive()},2200)}
 }
 async function saveLocal(){
   try{await IDB.set('state2',JSON.stringify(serialize()));local.state='ok'}catch(e){console.warn(e);local.state='fail'}
@@ -608,6 +639,7 @@ function makeNote(o={}){const S=state.settings,z=SIZES[S.size]||SIZES.M;
   return{id:uid(),type:'note',x:0,y:0,w:z.w,h:z.h,rot:0,color:S.color,pat:patRef(S),patOp:S.patOp,patFit:S.patFit,patSize:S.patSize,font:S.font,fs:z.fs,tc:null,text:'',...o}}
 const makeEmoji=(ch,o={})=>({id:uid(),type:'emoji',ch,x:0,y:0,w:80,h:80,rot:0,op:1,tc:'#1a1a1a',...o});
 function makeImage(src,nw,nh,o={}){const k=Math.min(1,320/Math.max(nw,nh,1));return{id:uid(),type:'image',src,x:0,y:0,w:Math.round(nw*k),h:Math.round(nh*k),rot:0,frame:'none',op:1,...o}}
+const makeTapeFrom=d=>makeTape(d.color||'#E8C9CF','plain',d.img?{img:d.img,w:170,h:41,op:.96}:{});
 const makeTape=(color,variant,o={})=>({id:uid(),type:'tape',x:0,y:0,w:150,h:36,rot:0,color,variant,op:.9,...o});
 const makeText=(o={})=>({id:uid(),type:'text',x:0,y:0,w:260,h:0,rot:0,text:'',font:'serif',fs:30,tc:'#1a1a1a',style:'plain',...o});
 function tapeBg(c,v){
@@ -658,7 +690,7 @@ function syncBase(it,el){
   }else if(it.type==='emoji'){
     const e=$('.emo',el); if(e.textContent!==it.ch)e.textContent=it.ch; e.style.fontSize=(it.h*.8)+'px'; e.style.color=it.tc||'#1a1a1a'; el.style.opacity=it.op;
   }else if(it.type==='tape'){
-    $('.tapebody',el).style.background=tapeBg(it.color,it.variant); el.style.opacity=it.op;
+    const tb=$('.tapebody',el); tb.style.background=it.img?`url("${getAsset(it.img)}") center/cover no-repeat`:tapeBg(it.color,it.variant); el.style.opacity=it.op;
   }
 }
 function syncEl(it,el){
@@ -684,7 +716,7 @@ function renderPage(){
   const p=curPage(); paper.innerHTML=''; elMap.clear();
   bgEl=document.createElement('div');bgEl.className='bgimg';paper.appendChild(bgEl); paperBg(p.bg);
   p.items.forEach(it=>{const el=buildEl(it);paper.appendChild(el);elMap.set(it.id,el)});
-  pageI=mkInk(paper,'pink'); sizeInk(pageI,PAPER.w,PAPER.h,inkR()); redrawInk(pageI,p.ink);
+  pageI=mkInk(paper,'pink'); sizeInk(pageI,PAPER.w,PAPER.h,inkR()); redrawInk(pageI,p.ink); mkLassoUI();
   reorder(); markSel();
 }
 function mount(it){const el=buildEl(it);paper.appendChild(el);elMap.set(it.id,el);reorder();return el}
@@ -694,19 +726,19 @@ function toPaper(cx,cy){const r=paper.getBoundingClientRect();return{x:(cx-r.lef
 
 /* ---------- ink: Apple Pencil handwriting ---------- */
 const INK_COLORS=['#1a1a1a','#2f4b7c','#b3402f','#d87a8a','#3e7d5a','#c9a24a','#ffffff'];
-const ink={tool:'select',color:'#1a1a1a',sizes:{pen:3,marker:18,eraser:22},fingerOk:prefs.get('fingerOk')!=='0',bind:true,penSeen:false,abort:null};
-let pageI=null,cur=null,penActive=false,lastPenUp=0,pinch=null,panning=null;
+const ink={tool:'select',color:'#1a1a1a',sizes:{pen:3,marker:18,eraser:22},fingerOk:prefs.get('fingerOk')!=='0',bind:true,penSeen:false,abort:null,smooth:(prefs.get('inkSmooth')!==null?+prefs.get('inkSmooth'):.5)};
+let pageI=null,cur=null,penActive=false,lastPenUp=0,lastPenEvt=-1e9,pinch=null,panning=null;
 const touches=new Map();
 const inkR=()=>zoom>1.3?3:2;
 function mkInk(parent,cls){
   const w=document.createElement('div'); w.className='inkwrap '+(cls||'');
-  const m=document.createElement('canvas'),p=document.createElement('canvas'); m.className='ink-m'; p.className='ink-p'; w.append(m,p);
+  const m=document.createElement('canvas'),p=document.createElement('canvas'); m.className='ink-m'; p.className='ink-p'; const fm=document.createElement('canvas'),fp=document.createElement('canvas');fm.className='ink-m';fp.className='ink-p';w.append(m,p,fm,fp);
   const hd=parent.querySelector(':scope > .hd'); parent.insertBefore(w,hd||null);
-  return{w,m,p,cm:m.getContext('2d'),cp:p.getContext('2d'),key:'',r:2};
+  return{w,m,p,fm,fp,cm:m.getContext('2d'),cp:p.getContext('2d'),cfm:fm.getContext('2d'),cfp:fp.getContext('2d'),key:'',r:2};
 }
 function sizeInk(I,w,h,r){
   const key=Math.round(w)+'x'+Math.round(h)+'@'+r; if(I.key===key)return false;
-  I.m.width=I.p.width=Math.max(1,Math.round(w*r)); I.m.height=I.p.height=Math.max(1,Math.round(h*r)); I.key=key; I.r=r; return true;
+  I.m.width=I.p.width=I.fm.width=I.fp.width=Math.max(1,Math.round(w*r)); I.m.height=I.p.height=I.fm.height=I.fp.height=Math.max(1,Math.round(h*r)); I.key=key; I.r=r; return true;
 }
 const pt3=(s,i)=>[s.pts[i*3],s.pts[i*3+1],s.pts[i*3+2]];
 const strokeW=(s,a,b)=>s.t==='m'?s.w:s.w*(.3+1.2*((a+b)/2));
@@ -731,6 +763,7 @@ function refreshInkRes(){
   if(!pageI)return; const r=inkR();
   if(sizeInk(pageI,PAPER.w,PAPER.h,r))redrawInk(pageI,curPage().ink);
   elMap.forEach((el,id)=>{const it=findItem(id);if(it&&el._I&&sizeInk(el._I,it.w,it.h,r))redrawInk(el._I,it.ink)});
+  if(lasso.sel.length)selRender();
 }
 function toLocal(it,p){
   const th=-it.rot*Math.PI/180,dx=p.x-(it.x+it.w/2),dy=p.y-(it.y+it.h/2);
@@ -757,12 +790,23 @@ function eraseAt(p){
     if(cut(it.ink,toLocal(it,p))){const el=elMap.get(it.id);if(el&&el._I)redrawInk(el._I,it.ink);cur.dirty=true}
   });
 }
+function pushPt(x,y,p){
+  const q=cur.s,n=q.pts.length/3;
+  if(n&&Math.hypot(x-q.pts[n*3-3],y-q.pts[n*3-2])<.6+ink.smooth*1.2)return;
+  q.pts.push(Math.round(x*10)/10,Math.round(y*10)/10,Math.round(p*100)/100);
+  if(n>=1)seg(cur.I,q,n);
+}
 function addPt(x){
-  const{s,it}=cur,pp=toPaper(x.clientX,x.clientY),l=it?toLocal(it,pp):pp;
-  const pr=x.pointerType==='pen'?Math.max(.05,x.pressure||.5):.5,n=s.pts.length/3;
-  if(n&&Math.hypot(l.x-s.pts[n*3-3],l.y-s.pts[n*3-2])<.7)return;
-  s.pts.push(Math.round(l.x*10)/10,Math.round(l.y*10)/10,Math.round(pr*100)/100);
-  if(n>=1)seg(cur.I,s,n);
+  const it=cur.it,pp=toPaper(x.clientX,x.clientY),l=it?toLocal(it,pp):pp;
+  const isPen=x.pointerType==='pen',raw=isPen?Math.max(.05,x.pressure||.5):.5;
+  const a=1-ink.smooth*.88,ap=isPen?.22:1;   // position lag grows with the slider; Pencil pressure is always smoothed
+  if(!cur.f)cur.f={x:l.x,y:l.y,p:raw};
+  else{cur.f.x+=(l.x-cur.f.x)*a;cur.f.y+=(l.y-cur.f.y)*a;cur.f.p+=(raw-cur.f.p)*ap}
+  cur.raw={x:l.x,y:l.y,p:raw}; pushPt(cur.f.x,cur.f.y,cur.f.p);
+}
+function catchUp(){   // let the smoothed pen tip reach where the Pencil actually lifted
+  const c=cur,f=c&&c.f,r=c&&c.raw; if(!f||!r)return; const a=1-ink.smooth*.88;
+  for(let i=0;i<14&&Math.hypot(r.x-f.x,r.y-f.y)>1;i++){f.x+=(r.x-f.x)*a;f.y+=(r.y-f.y)*a;f.p+=(r.p-f.p)*.22;pushPt(f.x,f.y,f.p)}
 }
 function startInk(e){
   if(cur)return; const t=ink.tool,p=toPaper(e.clientX,e.clientY);
@@ -775,11 +819,12 @@ function startInk(e){
     if(!cur||ev.pointerId!==cur.id)return; const list=ev.getCoalescedEvents?ev.getCoalescedEvents():null;
     (list&&list.length?list:[ev]).forEach(x=>cur.erase?eraseAt(toPaper(x.clientX,x.clientY)):addPt(x));
   };
-  const up=ev=>{if(!cur||ev.pointerId!==cur.id)return;off();finishInk(ev.type==='pointercancel')};
+  const up=ev=>{if(!cur||ev.pointerId!==cur.id)return;off();finishInk(false)};
   const off=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)};
   cur.off=off; window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
 function finishInk(cancel){
+  if(cur&&!cur.erase&&!cancel)catchUp();
   const c=cur; cur=null; if(!c)return;
   if(c.erase){if(c.dirty)commit();return}
   const{s,it,I}=c;
@@ -794,7 +839,7 @@ ink.abort=()=>{ // a second finger landed: drop the half-drawn stroke
   redrawInk(c.I,c.it?c.it.ink:curPage().ink);
 };
 function setTool(t){
-  if(ink.tool===t)return; ink.tool=t;
+  if(ink.tool===t)return; if(ink.tool==='lasso')selClear(); ink.tool=t;
   if(t!=='select'){select(null);closePop()}
   document.body.classList.toggle('inking',t!=='select');
   $$('.tg .dk').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
@@ -802,16 +847,19 @@ function setTool(t){
 }
 function inkPanel(){
   const t=ink.tool,rg={pen:[1,12,.5],marker:[8,48,1],eraser:[10,70,1]}[t]||[1,12,.5];
+  const tools=segBtns([['pen','钢笔'],['marker','马克笔'],['eraser','橡皮'],['lasso','套索']],t,'tool').replace(/data-set="tool"/g,'data-ink="tool"');
+  if(t==='lasso')return`<span class="tag">书写</span><div class="g">${tools}</div><span class="sep"></span>${lassoControls()}`;
   return`<span class="tag">书写</span>
-  <div class="g">${segBtns([['pen','钢笔'],['marker','马克笔'],['eraser','橡皮']],t,'tool').replace(/data-set="tool"/g,'data-ink="tool"')}</div>
+  <div class="g">${tools}</div>
   ${t!=='eraser'?`<span class="sep"></span><div class="g"><b>颜色</b>${INK_COLORS.map(c=>`<button class="sw${c===ink.color?' on':''}" style="background:${c}" data-ink="color" data-val="${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-ink="color" value="${ink.color}"></div>`:''}
   <span class="sep"></span><div class="g"><b>粗细</b><input type="range" min="${rg[0]}" max="${rg[1]}" step="${rg[2]}" value="${ink.sizes[t]}" data-ink="size"></div>
+  ${t!=='eraser'?`<span class="sep"></span><div class="g"><b>防抖</b><input type="range" min="0" max="100" step="5" value="${Math.round(ink.smooth*100)}" data-ink="smooth" title="调高笔迹更平滑稳定,但笔尖会稍有延迟"></div>`:''}
   <span class="sep"></span><div class="g"><button class="ib${ink.fingerOk?' on':''}" data-ink="finger" title="关闭后只有 Apple Pencil 能书写,手指用来移动和缩放">手指书写</button><button class="ib${ink.bind?' on':''}" data-ink="bind" title="在便签或图片上写字时,笔迹跟着它一起移动">跟随便签</button></div>
   <button class="ib" data-ink="clear">清除笔迹</button>`;
 }
 insp.addEventListener('input',e=>{
   const t=e.target,k=t.dataset&&t.dataset.ink; if(!k)return;
-  if(k==='size')ink.sizes[ink.tool]=+t.value; else if(k==='color'&&t.type==='color')ink.color=t.value;
+  if(k==='size')ink.sizes[ink.tool]=+t.value; else if(k==='color'&&t.type==='color')ink.color=t.value; else if(k==='smooth'){ink.smooth=+t.value/100;prefs.set('inkSmooth',String(ink.smooth))}
 });
 insp.addEventListener('click',async e=>{
   const b=e.target.closest('[data-ink]'); if(!b||b.tagName==='INPUT')return; const k=b.dataset.ink;
@@ -828,8 +876,12 @@ insp.addEventListener('click',async e=>{
 $$('.tg .dk').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 
 /* Apple Pencil detection and palm rejection */
+['pointerdown','pointermove','pointerup','pointerover'].forEach(n=>document.addEventListener(n,e=>{if(e.pointerType==='pen')lastPenEvt=performance.now()},true));
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='pen')return; penActive=true;
+  // a palm that landed before the pencil: forget every finger that is already down
+  if(touches.size){touches.clear();panning=null;if(pinch){pinch=null;updZoomUi();refreshInkRes()}}
+  const sel0=getSelection&&getSelection(); if(sel0&&sel0.rangeCount&&!inText(e))sel0.removeAllRanges();
   if(!ink.penSeen){ink.penSeen=true;if(!prefs.get('fingerSet')&&ink.fingerOk){ink.fingerOk=false;prefs.set('fingerOk','0');toast('已检测到 Apple Pencil:手指用来移动和缩放,Pencil 用来书写');if(ink.tool!=='select')renderInspector()}}
 },true);
 ['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,e=>{if(e.pointerType==='pen'){penActive=false;lastPenUp=performance.now()}},true));
@@ -837,13 +889,13 @@ document.addEventListener('pointerdown',e=>{
 /* finger gestures on the canvas: one finger pans, two fingers pinch-zoom + pan */
 scroller.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch')return;
-  if(penActive||performance.now()-lastPenUp<450){e.stopPropagation();e.preventDefault();return}   // resting palm
-  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(penActive||performance.now()-lastPenEvt<900||e.width>44||e.height>44){e.stopPropagation();e.preventDefault();return}   // resting palm
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
   if(touches.size===2){
-    const[a,b]=[...touches.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; panning=null; ink.abort&&ink.abort();
+    const[a,b]=[...touches.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,t0:performance.now(),moved:false,simul:Math.abs(a.t-b.t)<160};pinch.d0=pinch.d;pinch.cx0=pinch.cx;pinch.cy0=pinch.cy; panning=null; ink.abort&&ink.abort();
   }else if(touches.size===1){
     const draws=ink.tool!=='select'&&ink.fingerOk,onItem=!!e.target.closest('.item');
-    if(!draws&&(ink.tool!=='select'||!onItem))panning={id:e.pointerId};
+    if(!draws&&ink.tool==='select'&&!onItem)panning={id:e.pointerId};
   }
 },true);
 window.addEventListener('pointermove',e=>{
@@ -851,16 +903,24 @@ window.addEventListener('pointermove',e=>{
   const dx=e.clientX-t.x,dy=e.clientY-t.y; t.x=e.clientX;t.y=e.clientY;
   if(pinch&&touches.size>=2){
     const[a,b]=[...touches.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+    if(Math.abs(d-pinch.d0)>14||Math.hypot(cx-pinch.cx0,cy-pinch.cy0)>14)pinch.moved=true;
     scroller.scrollLeft-=cx-pinch.cx; scroller.scrollTop-=cy-pinch.cy; pinch.cx=cx;pinch.cy=cy;
     setZoom(pinch.z*d/pinch.d,false,{x:cx,y:cy},true);
   }else if(panning&&panning.id===e.pointerId){scroller.scrollLeft-=dx;scroller.scrollTop-=dy}
 });
 const endTouch=e=>{
   if(!touches.delete(e.pointerId))return; if(panning&&panning.id===e.pointerId)panning=null;
-  if(pinch&&touches.size<2){pinch=null;updZoomUi();refreshInkRes()}
+  if(pinch&&touches.size<2){
+    const tap=!pinch.moved&&pinch.simul&&performance.now()-pinch.t0<350&&prefs.get('twoTap')!=='0';
+    pinch=null;updZoomUi();refreshInkRes();
+    if(tap){undo();toast('已撤销')}   // two-finger tap = undo (last stroke in writing mode, last action otherwise)
+  }
 };
 window.addEventListener('pointerup',endTouch);window.addEventListener('pointercancel',endTouch);
 ['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
+const inText=e=>{const t=e.target&&e.target.nodeType===3?e.target.parentElement:e.target;return !!(t&&t.closest&&t.closest('.edit,input,textarea'))};
+document.addEventListener('selectstart',e=>{if(!inText(e))e.preventDefault()},true);
+document.addEventListener('contextmenu',e=>{if(!inText(e))e.preventDefault()},true);
 
 /* double-tap (finger or Pencil) on a note / text to edit; Pencil can then write straight in with Scribble */
 let lastTap={id:null,t:0};
@@ -868,9 +928,120 @@ paper.addEventListener('click',e=>{
   if(ink.tool!=='select')return; const el=e.target.closest('.item'); if(!el||e.target.closest('.hd'))return;
   const it=findItem(el.dataset.id); if(!it||(it.type!=='note'&&it.type!=='text'))return;
   const now=performance.now();
-  if(lastTap.id===it.id&&now-lastTap.t<420){lastTap={id:null,t:0};select(it.id);startEdit(it)}else lastTap={id:it.id,t:now};
+  if(lastTap.id===it.id&&now-lastTap.t<420&&now-lastTap.t>90){lastTap={id:null,t:0};select(it.id);startEdit(it)}else lastTap={id:it.id,t:now};
 });
 
+
+/* ---------- lasso / marquee: select handwriting, move it, recolour it, delete it ---------- */
+const lasso={sel:[],mode:'free',svg:null,box:null,busy:false};
+const selStrokes=()=>lasso.sel.reduce((n,e)=>n+e.list.length,0);
+function mkLassoUI(){
+  lasso.sel=[];lasso.busy=false;
+  const box=document.createElement('div');box.className='selbox';box.style.display='none';paper.appendChild(box);lasso.box=box;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','lassosvg');svg.setAttribute('viewBox','0 0 '+PAPER.w+' '+PAPER.h);paper.appendChild(svg);lasso.svg=svg;
+}
+function strokeToPage(it,s){            // a stroke's points in page coordinates
+  const n=s.pts.length/3,out=new Array(n);
+  if(!it){for(let i=0;i<n;i++)out[i]=[s.pts[i*3],s.pts[i*3+1]];return out}
+  const th=it.rot*Math.PI/180,c=Math.cos(th),sn=Math.sin(th);
+  for(let i=0;i<n;i++){const x=s.pts[i*3]-it.w/2,y=s.pts[i*3+1]-it.h/2;out[i]=[it.x+it.w/2+x*c-y*sn,it.y+it.h/2+x*sn+y*c]}
+  return out;
+}
+function inPoly(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function pickStrokes(test){             // strokes with at least half of their points inside the region
+  const pg=curPage(),res=[];
+  const scan=(it,list)=>{const hit=list.filter(s=>{const P=strokeToPage(it,s);let k=0;for(const q of P)if(test(q[0],q[1]))k++;return P.length&&k/P.length>=.5});if(hit.length)res.push({it,list:hit})};
+  if(pg.ink&&pg.ink.length)scan(null,pg.ink);
+  pg.items.forEach(it=>{if(it.ink&&it.ink.length)scan(it,it.ink)});
+  return res;
+}
+function holder(e){return e.it?{I:itemInkEl(e.it,elMap.get(e.it.id),true),all:e.it.ink}:{I:pageI,all:curPage().ink}}
+const floatCtx=I=>({cm:I.cfm,cp:I.cfp,r:I.r});
+function clearFloat(I){I.cfm.clearRect(0,0,I.fm.width,I.fm.height);I.cfp.clearRect(0,0,I.fp.width,I.fp.height);I.fm.style.transform=I.fp.style.transform=''}
+function selBBox(){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  lasso.sel.forEach(e=>e.list.forEach(s=>{for(const q of strokeToPage(e.it,s)){if(q[0]<x0)x0=q[0];if(q[1]<y0)y0=q[1];if(q[0]>x1)x1=q[0];if(q[1]>y1)y1=q[1]}}));
+  return x0>x1?null:{x:x0-12,y:y0-12,w:x1-x0+24,h:y1-y0+24};
+}
+function drawSelBox(){
+  const bb=selBBox(),b=lasso.box; if(!b)return;
+  if(!bb){b.style.display='none';return}
+  b.style.cssText='display:block;left:'+bb.x+'px;top:'+bb.y+'px;width:'+bb.w+'px;height:'+bb.h+'px';
+}
+function selRender(){                    // selected strokes live on the float layer, everything else on the base layer
+  [pageI,...[...elMap.values()].map(el=>el._I)].filter(Boolean).forEach(clearFloat);
+  lasso.sel.forEach(e=>{const{I,all}=holder(e);redrawInk(I,all.filter(s=>!e.list.includes(s)));e.list.forEach(s=>paintStroke(floatCtx(I),s))});
+  drawSelBox();
+}
+function selClear(){
+  lasso.sel.forEach(e=>{const{I,all}=holder(e);clearFloat(I);redrawInk(I,all)});
+  lasso.sel=[]; if(lasso.box)lasso.box.style.display='none';
+}
+function replaceStrokes(en,fn){          // strokes are never edited in place (undo history shares them)
+  const{all}=holder(en); en.list=en.list.map(old=>{const n=fn(old),i=all.indexOf(old);if(i>=0)all[i]=n;return n});
+}
+function recolorSel(c){if(!lasso.sel.length)return;lasso.sel.forEach(en=>replaceStrokes(en,s=>({...s,c})));selRender();commit(true)}
+function deleteSel(){
+  if(!lasso.sel.length)return;
+  lasso.sel.forEach(en=>{const{I,all}=holder(en);for(let i=all.length-1;i>=0;i--)if(en.list.includes(all[i]))all.splice(i,1);clearFloat(I);redrawInk(I,all)});
+  lasso.sel=[]; lasso.box.style.display='none'; commit(true); renderInspector();
+}
+function startSelMove(e,p0){
+  const id=e.pointerId; let moved=false,dx=0,dy=0;
+  const loc=en=>{if(!en.it)return[dx,dy];const th=en.it.rot*Math.PI/180,c=Math.cos(th),s=Math.sin(th);return[dx*c+dy*s,-dx*s+dy*c]};
+  const mv=ev=>{
+    if(ev.pointerId!==id)return; const q=toPaper(ev.clientX,ev.clientY); dx=q.x-p0.x;dy=q.y-p0.y;
+    if(!moved&&Math.hypot(dx,dy)<3)return; moved=true;
+    lasso.sel.forEach(en=>{const{I}=holder(en),[lx,ly]=loc(en);I.fm.style.transform=I.fp.style.transform='translate('+lx+'px,'+ly+'px)'});
+    lasso.box.style.transform='translate('+dx+'px,'+dy+'px)';
+  };
+  const off=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)};
+  const up=ev=>{
+    if(ev.pointerId!==id)return; off(); lasso.box.style.transform='';
+    if(!moved)return;
+    lasso.sel.forEach(en=>{const[lx,ly]=loc(en);replaceStrokes(en,s=>{const pts=s.pts.slice();for(let i=0;i<pts.length;i+=3){pts[i]=Math.round((pts[i]+lx)*10)/10;pts[i+1]=Math.round((pts[i+1]+ly)*10)/10}return{...s,pts}})});
+    selRender(); commit(true);
+  };
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+function startLasso(e){
+  if(lasso.busy)return; const p0=toPaper(e.clientX,e.clientY),bb=selBBox();
+  if(bb&&p0.x>=bb.x&&p0.x<=bb.x+bb.w&&p0.y>=bb.y&&p0.y<=bb.y+bb.h)return startSelMove(e,p0);
+  if(lasso.sel.length){selClear();renderInspector()}
+  const free=lasso.mode==='free',pts=[[p0.x,p0.y]],id=e.pointerId; lasso.busy=true;
+  const shape=document.createElementNS('http://www.w3.org/2000/svg',free?'polygon':'rect'); lasso.svg.appendChild(shape);
+  const draw=()=>{
+    if(free)shape.setAttribute('points',pts.map(q=>q[0]+','+q[1]).join(' '));
+    else{const a=pts[0],b=pts[pts.length-1];shape.setAttribute('x',Math.min(a[0],b[0]));shape.setAttribute('y',Math.min(a[1],b[1]));shape.setAttribute('width',Math.abs(a[0]-b[0]));shape.setAttribute('height',Math.abs(a[1]-b[1]))}
+  };
+  const mv=ev=>{
+    if(ev.pointerId!==id)return; const q=toPaper(ev.clientX,ev.clientY),l=pts[pts.length-1];
+    if(free&&Math.hypot(q.x-l[0],q.y-l[1])<3)return; if(free)pts.push([q.x,q.y]); else pts[1]=[q.x,q.y]; draw();
+  };
+  const off=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)};
+  const up=ev=>{
+    if(ev.pointerId!==id)return; off(); shape.remove(); lasso.busy=false; let test=null;
+    if(free){if(pts.length>=3)test=(x,y)=>inPoly(x,y,pts)}
+    else if(pts.length>1){const a=pts[0],b=pts[1],x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);if(x1-x0>4||y1-y0>4)test=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1}
+    if(test){lasso.sel=pickStrokes(test);if(lasso.sel.length)selRender()}
+    renderInspector();
+  };
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+function lassoControls(){
+  const has=selStrokes()>0;
+  return'<div class="g"><b>方式</b>'+segBtns([['rect','框选'],['free','套索']],lasso.mode,'x').replace(/data-set="x"/g,'data-lasso="mode"')+'</div>'+
+  (has?'<span class="sep"></span><div class="g"><b>改颜色</b>'+INK_COLORS.map(c=>'<button class="sw" style="background:'+c+'" data-lasso="color" data-val="'+c+'" aria-label="'+c+'"></button>').join('')+'<input type="color" data-lasso="color" value="#1a1a1a"></div><span class="sep"></span><button class="ib" data-lasso="del">删除</button><button class="ib" data-lasso="none">取消选择</button>'
+      :'<span class="sep"></span><span style="color:var(--mute)">圈住或框住手写的字,再拖动移动,还能改颜色</span>');
+}
+insp.addEventListener('click',e=>{
+  const b=e.target.closest('[data-lasso]'); if(!b||b.tagName==='INPUT')return; const k=b.dataset.lasso;
+  if(k==='mode')lasso.mode=b.dataset.val; else if(k==='color')recolorSel(b.dataset.val); else if(k==='del'){deleteSel();return} else if(k==='none')selClear();
+  renderInspector();
+});
+insp.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.lasso==='color'&&t.type==='color'){recolorSel(t.value);renderInspector()}});
+
+{const tt=document.querySelector('[data-m=twotap]');if(tt)tt.textContent='双指轻点撤销:'+(prefs.get('twoTap')==='0'?'关':'开')}
 const ZSTEPS=[.25,.33,.5,.67,.75,.9,1,1.25,1.5,2,3,4];
 function setZoom(z,fit=false,anchor,quiet){
   const r=scroller.getBoundingClientRect(),ax=anchor?anchor.x:r.left+r.width/2,ay=anchor?anchor.y:r.top+r.height/2;
@@ -993,7 +1164,7 @@ paper.addEventListener('pointerdown',e=>{
   if(e.button>0)return;
   if(pinch)return;
   if(ink.tool!=='select'){
-    if((e.pointerType==='pen'||e.pointerType==='mouse'||(e.pointerType==='touch'&&ink.fingerOk))&&touches.size<2){e.preventDefault();startInk(e)}
+    if((e.pointerType==='pen'||e.pointerType==='mouse'||(e.pointerType==='touch'&&ink.fingerOk))&&touches.size<2){e.preventDefault();ink.tool==='lasso'?startLasso(e):startInk(e)}
     return;
   }
   const el=e.target.closest('.item'); if(!el){select(null);return}
@@ -1044,7 +1215,7 @@ function startRotate(e,it,el){
 const optList=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 function sws(list,cur,key,scope=''){return list.map(c=>`<button class="sw${c.toLowerCase()===String(cur).toLowerCase()?' on':''}" style="background:${c}" data-set="${key}" ${scope?`data-scope="${scope}"`:''} data-val="${c}" aria-label="${c}"></button>`).join('')}
 function segBtns(opts,cur,key,scope=''){return`<div class="seg">${opts.map(([v,n])=>`<button class="${cur===v?'on':''}" data-set="${key}" ${scope?`data-scope="${scope}"`:''} data-val="${v}">${n}</button>`).join('')}</div>`}
-const COMMON=`<span class="sep"></span><button class="ib" data-act="dup" title="复制 (Ctrl+D)">复制</button><button class="ib" data-act="up" title="上移一层">上移</button><button class="ib" data-act="down" title="下移一层">下移</button><button class="ib" data-act="del" title="删除 (Delete)">删除</button>`;
+const COMMON=`<span class="sep"></span><button class="ib" data-act="dup" title="复制 (Ctrl+D)">复制</button><button class="ib" data-act="top" title="移到最上层">置顶</button><button class="ib" data-act="up" title="上移一层">上移</button><button class="ib" data-act="down" title="下移一层">下移</button><button class="ib" data-act="bottom" title="移到最下层">置底</button><button class="ib" data-act="del" title="删除 (Delete)">删除</button>`;
 function fontSelect(cur){return`<select data-set="font">${Object.entries(FONTS).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v.n}</option>`).join('')}</select>`}
 function renderInspector(){
   const it=sel(),p=curPage(); let h='';
@@ -1064,8 +1235,7 @@ function renderInspector(){
   }else if(it.type==='emoji'){
     h=`<span class="tag">贴纸</span><div class="g"><b>颜色</b><input type="color" data-set="tc" value="${it.tc||'#1a1a1a'}"></div><span class="sep"></span><div class="g"><b>透明度</b><input type="range" min="0.1" max="1" step="0.05" value="${it.op}" data-set="op" data-num="1"></div>${COMMON}`;
   }else if(it.type==='tape'){
-    h=`<span class="tag">胶带</span><div class="g">${sws(TAPE_COLORS,it.color,'color')}<input type="color" data-set="color" value="${it.color}"></div>
-    <span class="sep"></span><div class="g">${segBtns([['plain','纯色'],['stripe','条纹'],['dots','点点']],it.variant,'variant')}</div>${COMMON}`;
+    h=`<span class="tag">胶带</span>${it.img?'':`<div class="g">${sws(TAPE_COLORS,it.color,'color')}<input type="color" data-set="color" value="${it.color}"></div><span class="sep"></span>`}<div class="g"><b>透明度</b><input type="range" min="0.3" max="1" step="0.05" value="${it.op}" data-set="op" data-num="1"></div>${COMMON}`;
   }else if(it.type==='text'){
     h=`<span class="tag">文字</span><div class="g">${fontSelect(it.font)}<button class="ib" data-act="fs-" title="字号减小">A−</button><button class="ib" data-act="fs+" title="字号增大">A+</button><input type="color" data-set="tc" value="${it.tc}" title="文字颜色"></div>
     <span class="sep"></span><div class="g">${segBtns([['plain','普通'],['stamp','方框']],it.style,'style')}</div>${COMMON}`;
@@ -1097,6 +1267,8 @@ insp.addEventListener('click',e=>{
   else if(act==='dup')dupItem(it);
   else if(act==='up')moveLayer(it,1);
   else if(act==='down')moveLayer(it,-1);
+  else if(act==='top')moveLayer(it,1e6);
+  else if(act==='bottom')moveLayer(it,-1e6);
   else if(act==='fs+'||act==='fs-'){it.fs=clamp(it.fs+(act==='fs+'?2:-2),9,160);syncEl(it,elMap.get(it.id));commitSoon()}
   else if(act==='fav'){addShelf({color:it.color,pat:it.pat,patOp:it.patOp,patFit:it.patFit,patSize:it.patSize,font:it.font,fs:it.fs,w:it.w,h:it.h});toast('已收藏到便签库')}
 });
@@ -1135,15 +1307,33 @@ function renderPreview(){
   m.addEventListener('pointerdown',e=>paletteDrag(e,()=>makeNote()));
 }
 function addShelf(o){state.shelf.unshift(o);if(state.shelf.length>30)state.shelf.pop();renderShelf();markDirty()}
+let tapeEdit=false,shelfEdit=false;
+const moveIdx=(arr,f,t)=>{const[x]=arr.splice(f,1);arr.splice(t,0,x)};
+function sortable(box,itemSel,active,onMove){
+  box.addEventListener('pointerdown',e=>{
+    if(!active())return; const el=e.target.closest(itemSel); if(!el||e.target.closest('.rm'))return;
+    e.preventDefault(); const els=[...box.querySelectorAll(itemSel)],from=els.indexOf(el); let to=from; el.classList.add('dragging');
+    const mv=ev=>{
+      let best=from,bd=1e9;
+      els.forEach((x,i)=>{const r=x.getBoundingClientRect(),d=Math.hypot(ev.clientX-(r.left+r.width/2),ev.clientY-(r.top+r.height/2));if(d<bd){bd=d;best=i}});
+      to=best; els.forEach((x,i)=>x.classList.toggle('drop',i===to&&to!==from));
+    };
+    const up=()=>{
+      window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+      els.forEach(x=>x.classList.remove('dragging','drop')); if(to!==from)onMove(from,to);
+    };
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  });
+}
 function renderShelf(){
-  const sh=$('#shelf'); sh.innerHTML='';
+  const sh=$('#shelf'); sh.innerHTML=''; sh.classList.toggle('editing',shelfEdit); $('#shelfEdit').textContent=shelfEdit?'完成':'整理';
   state.shelf.forEach((o,i)=>{
     const d=document.createElement('div'); d.className='shelfi';
     const m=miniEl(makeNote({...o,rot:0}),64,64); d.appendChild(m);
     const x=document.createElement('i');x.className='rm';x.textContent='×';x.title='移出便签库';
     x.addEventListener('pointerdown',e=>e.stopPropagation());
     x.onclick=()=>{state.shelf.splice(i,1);renderShelf();markDirty()}; d.appendChild(x);
-    m.addEventListener('pointerdown',e=>paletteDrag(e,()=>makeNote({...o})));
+    m.addEventListener('pointerdown',e=>{if(shelfEdit)return;paletteDrag(e,()=>makeNote({...o}))});
     sh.appendChild(d);
   });
 }
@@ -1181,21 +1371,70 @@ function renderPop(){
     h+=`<h4>我的图片</h4><div class="tiles">${state.lib.images.map(id=>`<div class="tile img" data-img="${id}"><img src="${getAsset(id)}" alt=""><i class="rm" data-rmimg="${id}">×</i></div>`).join('')}<button class="tile up" data-up="1" title="上传图片或透明 PNG 贴纸">＋</button></div>`;
     pop.innerHTML=h;
   }else if(popKind==='tape'){
-    const v=['plain','stripe','dots'];
-    pop.innerHTML=`<h4>胶带</h4><div class="tiles">${v.map(k=>TAPE_COLORS.map(c=>`<button class="tilet" data-tape="${c}|${k}" aria-label="胶带"><span class="tp" style="background:${tapeBg(c,k)}"></span></button>`).join('')).join('')}</div><p class="hint">拖到便签或照片的边角,像贴上去一样</p>`;
+    pop.innerHTML=`<div class="phead"><h4>胶带</h4><button class="btn sm" data-tape-edit="1">${tapeEdit?'完成':'整理'}</button></div>
+    <div class="tiles${tapeEdit?' editing':''}" id="tapeBox">${state.tapes.map(t=>`<div class="tilet" data-tapeid="${t.id}"><span class="tp"></span><i class="rm" data-rmtape="${t.id}">×</i></div>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-tape-add="color">＋ 纯色</button><button class="btn sm" data-tape-add="img">＋ 图片(可裁切)</button><input type="color" id="tapeColorIn" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px" tabindex="-1"></div>
+    <p class="hint">${tapeEdit?'拖动调整顺序,点 × 删除':'拖到页面上使用。上传图片后可以裁成胶带的形状'}</p>`;
+    $$('#tapeBox .tilet',pop).forEach((el,i)=>{const t=state.tapes[i];$('.tp',el).style.background=t.img?`url("${getAsset(t.img)}") center/cover`:t.color});
   }
 }
+sortable($('#shelf'),'.shelfi',()=>shelfEdit,(f,t)=>{moveIdx(state.shelf,f,t);renderShelf();markDirty()});
+$('#shelfEdit').onclick=()=>{shelfEdit=!shelfEdit;renderShelf()};
+sortable(pop,'[data-tapeid]',()=>tapeEdit&&popKind==='tape',(f,t)=>{moveIdx(state.tapes,f,t);renderPop();markDirty()});
 pop.addEventListener('pointerdown',e=>{
   if(e.target.closest('.rm'))return;
   const em=e.target.closest('[data-emoji]'); if(em)return paletteDrag(e,()=>makeEmoji(em.dataset.emoji));
   const im=e.target.closest('[data-img]'); if(im){const i=$('img',im);return paletteDrag(e,()=>makeImage(im.dataset.img,i.naturalWidth||200,i.naturalHeight||200))}
-  const tp=e.target.closest('[data-tape]'); if(tp){const[c,v]=tp.dataset.tape.split('|');return paletteDrag(e,()=>makeTape(c,v))}
+  const tp=e.target.closest('[data-tapeid]'); if(tp&&!tapeEdit){const d=state.tapes.find(x=>x.id===tp.dataset.tapeid);if(d)return paletteDrag(e,()=>makeTapeFrom(d))}
 });
 pop.addEventListener('click',e=>{
   const rm=e.target.closest('[data-rmimg]'); if(rm){state.lib.images=state.lib.images.filter(x=>x!==rm.dataset.rmimg);renderPop();markDirty();return}
   if(e.target.closest('[data-up]'))$('#fileImg').click();
+  const rt=e.target.closest('[data-rmtape]'); if(rt&&tapeEdit){state.tapes=state.tapes.filter(x=>x.id!==rt.dataset.rmtape);renderPop();markDirty();return}
+  if(e.target.closest('[data-tape-edit]')){tapeEdit=!tapeEdit;renderPop();return}
+  const ad=e.target.closest('[data-tape-add]'); if(ad){if(ad.dataset.tapeAdd==='color')$('#tapeColorIn').click();else $('#fileTape').click()}
 });
-document.addEventListener('pointerdown',e=>{if(popKind&&!e.target.closest('#pop,.dk'))closePop();if(!e.target.closest('.menuwrap'))$('#menu').classList.remove('open')},true);
+pop.addEventListener('change',e=>{
+  if(e.target.id==='tapeColorIn'){state.tapes.push({id:'tp'+uid(),color:e.target.value});renderPop();markDirty()}
+});
+$('#fileTape').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const id=await cropTape(f);if(id){state.tapes.push({id:'tp'+uid(),img:id});renderPop();markDirty()}}catch(err){toast('这张图片读不了,换一张试试')}
+});
+/* upload an image, crop it to the tape's shape, keep it in the tape list */
+async function cropTape(file){
+  const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const W=460,FH=110,WH=250,FT=(WH-FH)/2,iw=img.naturalWidth,ih=img.naturalHeight;
+  const smin=Math.max(W/iw,FH/ih); let k=1,s=smin,ox=(W-iw*s)/2,oy=FT+(FH-ih*s)/2,out=null;
+  const pr=modal({title:'裁切胶带',body:`<div class="cropwrap" id="cw" style="width:${W}px;height:${WH}px"><img id="ci1" draggable="false" alt=""><div class="cropframe" style="top:${FT}px;height:${FH}px"><img id="ci2" draggable="false" alt=""></div></div>
+    <div class="cropz"><span>缩放</span><input type="range" id="cz" min="100" max="500" value="100" style="flex:1"></div>
+    <p class="hint">拖动图片调整位置,框里就是胶带的样子</p>`,
+    actions:[{label:'取消',value:false},{label:'用作胶带',primary:true,value:true,onclick:()=>{
+      const OW=1000,OH=Math.round(OW*FH/W),c=document.createElement('canvas');c.width=OW;c.height=OH;
+      c.getContext('2d').drawImage(img,-ox/s,(FT-oy)/s,W/s,FH/s,0,0,OW,OH);
+      let u=c.toDataURL('image/webp',.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');
+      out='a'+uid();state.assets[out]=u;
+    }}]});
+  const m=[...document.querySelectorAll('.modal')].pop(),i1=m.querySelector('#ci1'),i2=m.querySelector('#ci2'),cw=m.querySelector('#cw'),cz=m.querySelector('#cz');
+  i1.src=i2.src=url;
+  const apply=()=>{
+    ox=clamp(ox,W-iw*s,0); oy=clamp(oy,FT+FH-ih*s,FT);
+    i1.style.transform=`translate(${ox}px,${oy}px) scale(${s})`; i2.style.transform=`translate(${ox}px,${oy-FT}px) scale(${s})`;
+  };
+  const zoomTo=nk=>{const px=(W/2-ox)/s,py=(WH/2-oy)/s;k=clamp(nk,1,5);s=smin*k;ox=W/2-px*s;oy=WH/2-py*s;cz.value=Math.round(k*100);apply()};
+  cz.addEventListener('input',()=>zoomTo(cz.value/100));
+  cw.addEventListener('wheel',e=>{e.preventDefault();zoomTo(k*(e.deltaY<0?1.1:1/1.1))},{passive:false});
+  cw.addEventListener('pointerdown',e=>{
+    e.preventDefault();const sx=e.clientX,sy=e.clientY,x0=ox,y0=oy;
+    const mv=ev=>{ox=x0+ev.clientX-sx;oy=y0+ev.clientY-sy;apply()};
+    const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)};
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  });
+  apply();
+  const ok=await pr; return ok?out:null;
+}
+document.addEventListener('pointerdown',e=>{if(popKind&&!e.target.closest('#pop,.dk,.modal'))closePop();if(!e.target.closest('.menuwrap'))$('#menu').classList.remove('open')},true);
 $('#dkImg').onclick=()=>{closePop();$('#fileImg').click()};
 $('#dkStk').onclick=e=>openPop('stk',e.currentTarget);
 $('#dkTape').onclick=e=>openPop('tape',e.currentTarget);
@@ -1270,9 +1509,12 @@ $('#menu').addEventListener('click',async e=>{
   else if(m==='json')download(new Blob([JSON.stringify(serialize())],{type:'application/json'}),`${state.title||'手账'}-备份.json`);
   else if(m==='import')$('#fileImport').click();
   else if(m==='focus')toggleFocus();
+  else if(m==='twotap'){const on=prefs.get('twoTap')==='0';prefs.set('twoTap',on?'1':'0');b.textContent='双指轻点撤销:'+(on?'开':'关')}
   else if(m==='drive')openDriveSetup();
   else if(m==='keys')modal({title:'手势与快捷键',body:`<p><b>Apple Pencil</b><br>选「钢笔」「马克笔」后用 Pencil 书写,压力越大线越粗。选「橡皮」擦掉整笔。在便签或图片上写的字会跟着它一起移动。<br>双击便签进入编辑,Pencil 直接在上面写字,iPadOS 的「手写」(Scribble)会自动转成文字。</p>
-    <p><b>手指</b><br>拖动便签移动,拖右下角缩放、拖上方圆点旋转。空白处单指拖动是平移页面,双指捏合是缩放。检测到 Pencil 后,手指不会在书写模式下留下笔迹,手掌误触也会被忽略。</p>
+    <p><b>手指</b><br>拖动便签移动,拖右下角缩放、拖上方圆点旋转。选择模式下空白处单指拖动是平移页面;书写模式下用双指平移和缩放,单指不会误动页面。双指捏合是缩放。检测到 Pencil 后,手指不会在书写模式下留下笔迹,手掌误触也会被忽略。</p>
+    <p><b>撤销</b><br>用两根手指同时轻点一下页面,就撤销上一步:书写时是上一笔,其他操作是上一个动作。可以在「更多」里关掉。</p>
+    <p><b>套索</b><br>选「套索」,用 Pencil 圈住手写的字,拖动框内移动,工具条里可以改颜色或删除。「框选」是拉一个方框选。</p>
     <p><b>外接键盘</b><br><kbd>V</kbd> 选择 &nbsp; <kbd>P</kbd> 钢笔 &nbsp; <kbd>M</kbd> 马克笔 &nbsp; <kbd>E</kbd> 橡皮 &nbsp; <kbd>F</kbd> 专注模式<br>
     <kbd>⌘</kbd>+<kbd>Z</kbd> 撤销 &nbsp; <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>Z</kbd> 重做 &nbsp; <kbd>⌘</kbd>+<kbd>D</kbd> 复制 &nbsp; <kbd>⌘</kbd>+<kbd>+</kbd>/<kbd>−</kbd> 缩放</p>`});
 });
@@ -1299,7 +1541,8 @@ document.addEventListener('keydown',e=>{
   if(mod&&(e.key==='-'||e.key==='_')){e.preventDefault();stepZoom(-1);return}
   if(mod&&e.key==='0'){e.preventDefault();setZoom(fitZoom(),true);return}
   if(!mod&&!e.altKey&&k==='f'){toggleFocus();return}
-  if(!mod&&!e.altKey&&'vpme'.includes(k)&&k.length===1){setTool({v:'select',p:'pen',m:'marker',e:'eraser'}[k]);return}
+  if(lasso.sel.length&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();deleteSel();return}
+  if(!mod&&!e.altKey&&'vpmel'.includes(k)&&k.length===1){setTool({v:'select',p:'pen',m:'marker',e:'eraser',l:'lasso'}[k]);return}
   const it=sel(); if(!it)return;
   const el=elMap.get(it.id),step=e.shiftKey?10:1;
   if(mod&&k==='d'){e.preventDefault();dupItem(it)}
@@ -1329,7 +1572,7 @@ function seed(){
     makeNote({x:660,y:290,w:240,h:240,color:'#CFE3B4',font:'serif',fs:21,text:'手指拖动便签\n双指捏合缩放页面\n拖右下角改大小'}),
     makeNote({x:940,y:290,w:240,h:240,color:'#C9C0EE',font:'script',fs:30,pat:'b:dots:dark',patOp:.18,patFit:'tile',patSize:20,text:'Hello'}),
     makeTape('#EAD9A0','plain',{x:162,y:272,w:116,h:30,op:.85}),
-    makeTape('#BCCDE6','stripe',{x:442,y:272,w:116,h:30,op:.85}),
+    makeTape('#BCCDE6','plain',{x:442,y:272,w:116,h:30,op:.85}),
     makeEmoji('✦',{x:1090,y:96,w:64,h:64}),
     makeText({x:100,y:620,w:600,fs:22,text:'点上方「钢笔」开始书写。双击便签输入文字,\nApple Pencil 也能直接写(手写会自动转成文字)。',tc:'#4a4843'})
   );
