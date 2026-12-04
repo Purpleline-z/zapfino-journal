@@ -889,13 +889,13 @@ document.addEventListener('pointerdown',e=>{
 /* finger gestures on the canvas: one finger pans, two fingers pinch-zoom + pan */
 scroller.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch')return;
-  if(penActive||performance.now()-lastPenEvt<900||e.width>44||e.height>44){e.stopPropagation();e.preventDefault();return}   // resting palm
+  if(penActive||performance.now()-lastPenEvt<900){e.stopPropagation();e.preventDefault();return}   // resting palm (judged by Pencil timing only; iPad reports large contact sizes for ordinary fingers)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
   if(touches.size===2){
     const[a,b]=[...touches.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,t0:performance.now(),moved:false,simul:Math.abs(a.t-b.t)<160};pinch.d0=pinch.d;pinch.cx0=pinch.cx;pinch.cy0=pinch.cy; panning=null; ink.abort&&ink.abort();
   }else if(touches.size===1){
     const draws=ink.tool!=='select'&&ink.fingerOk,onItem=!!e.target.closest('.item');
-    if(!draws&&ink.tool==='select'&&!onItem)panning={id:e.pointerId};
+    if(!draws&&(ink.tool!=='select'||!onItem))panning={id:e.pointerId};
   }
 },true);
 window.addEventListener('pointermove',e=>{
