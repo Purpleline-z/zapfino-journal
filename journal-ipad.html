@@ -941,12 +941,24 @@ document.addEventListener('contextmenu',e=>{if(!inText(e))e.preventDefault()},tr
 
 /* double-tap (finger or Pencil) on a note / text to edit; Pencil can then write straight in with Scribble */
 let lastTap={id:null,t:0};
-paper.addEventListener('click',e=>{
-  if(ink.tool!=='select')return; const el=e.target.closest('.item'); if(!el||e.target.closest('.hd'))return;
+function tapEdit(target){
+  if(ink.tool!=='select')return; const el=target.closest&&target.closest('.item'); if(!el||target.closest('.hd'))return;
   const it=findItem(el.dataset.id); if(!it||(it.type!=='note'&&it.type!=='text'))return;
   const now=performance.now();
   if(lastTap.id===it.id&&now-lastTap.t<420&&now-lastTap.t>90){lastTap={id:null,t:0};select(it.id);startEdit(it)}else lastTap={id:it.id,t:now};
-});
+}
+paper.addEventListener('click',e=>tapEdit(e.target));
+/* Pencil taps produce no click once its touches are intercepted (see below), so detect them from pointer events */
+let penDown=null;
+paper.addEventListener('pointerdown',e=>{penDown=e.pointerType==='pen'?{x:e.clientX,y:e.clientY,t:performance.now()}:null},true);
+window.addEventListener('pointerup',e=>{const d=penDown;penDown=null;if(!d||e.pointerType!=='pen')return;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<10&&performance.now()-d.t<400&&paper.contains(e.target))tapEdit(e.target)});
+/* On iPad Safari, quick Pencil strokes (vertical ones especially) were sometimes never delivered: Safari's own scroll/pan handling of the
+   touch claimed them. Cancelling the Pencil's touch events (non-passive) stops that. Fingers and text editing (Scribble) are left alone. */
+['touchstart','touchmove'].forEach(n=>scroller.addEventListener(n,e=>{
+  if(!e.cancelable||inText(e))return; const t=e.changedTouches[0]; if(!t||t.touchType!=='stylus')return;
+  e.preventDefault();
+},{passive:false}));
 
 
 /* ---------- lasso / marquee: select handwriting, move it, recolour it, delete it ---------- */
