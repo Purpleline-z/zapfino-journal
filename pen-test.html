@@ -22,6 +22,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hud=document.getElementById('hud');
 function fit(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;ctx.setTransform(r,0,0,r,0,0);ctx.lineCap='round';ctx.lineJoin='round'}
 addEventListener('resize',fit);fit();
+const R={pdPen:0,pdTouch:0,pdMouse:0,tsStylus:0,tsDirect:0,mouse:0,tcancel:0};
 const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0,air:0};
 const log=[];const active=new Map();let last='',seq=0,lastUp=0;
 const say=s=>{log.unshift(s);if(log.length>9)log.pop()};
@@ -29,6 +30,7 @@ function show(){hud.textContent=
 `笔按下 ${N.penDown}   手指按下 ${N.touchDown}
 抬起 ${N.up}   取消(cancel) ${N.cancel}   极短笔画 ${N.tiny}
 移动事件 ${N.move}   其中悬空(压力0) ${N.air}
+全页原始事件:pointerdown 笔${R.pdPen}/手指${R.pdTouch}/鼠标${R.pdMouse}  touchstart 笔${R.tsStylus}/手指${R.tsDirect}  mousedown ${R.mouse}  touchcancel ${R.tcancel}
 现在:${last||'—'}
 ─────
 ${log.join('\n')}`}
@@ -65,7 +67,12 @@ cv.addEventListener('pointerup',e=>end(e,'up'));
 cv.addEventListener('pointercancel',e=>end(e,'cancel'));
 cv.addEventListener('lostpointercapture',e=>{if(active.has(e.pointerId))end(e,'cancel')});
 ['contextmenu','selectstart','gesturestart'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
-document.getElementById('clr').onclick=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);Object.keys(N).forEach(k=>N[k]=0);log.length=0;last='';seq=0;lastUp=0;show()};
+/* window-level capture counters: independent of the canvas handlers, to see which event channel Safari really uses */
+addEventListener('pointerdown',e=>{e.pointerType==='pen'?R.pdPen++:e.pointerType==='touch'?R.pdTouch++:R.pdMouse++;show()},true);
+addEventListener('touchstart',e=>{for(const t of e.changedTouches)t.touchType==='stylus'?R.tsStylus++:R.tsDirect++;show()},{capture:true,passive:true});
+addEventListener('touchcancel',()=>{R.tcancel++;show()},{capture:true,passive:true});
+addEventListener('mousedown',()=>{R.mouse++;show()},true);
+document.getElementById('clr').onclick=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);Object.keys(N).forEach(k=>N[k]=0);Object.keys(R).forEach(k=>R[k]=0);log.length=0;last='';seq=0;lastUp=0;show()};
 show();
 </script>
 </body>
