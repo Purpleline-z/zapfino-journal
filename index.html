@@ -226,7 +226,7 @@ body.inking .paper{cursor:crosshair}
 <header class="top">
   <div class="brand">Journal</div>
   <input class="title" id="jTitle" value="我的手账" aria-label="手账名称" maxlength="30">
-  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v3 · 12-04</span>
+  <span class="ver" id="ver" title="版本号 · 每次改动我会加 1">v4 · 12-04</span>
   <div class="spacer"></div>
   <span class="chip" id="status"><i></i><span id="statusTxt">准备中…</span></span>
   <button class="ib" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
@@ -1250,9 +1250,9 @@ async function cropTape(file){
     <div class="cropz"><span>缩放</span><input type="range" id="cz" min="100" max="500" value="100" style="flex:1"></div>
     <p class="hint">拖动图片调整位置,框里就是胶带的样子</p>`,
     actions:[{label:'取消',value:false},{label:'用作胶带',primary:true,value:true,onclick:()=>{
-      const OW=640,OH=Math.round(OW*FH/W),c=document.createElement('canvas');c.width=OW;c.height=OH;
+      const OW=1000,OH=Math.round(OW*FH/W),c=document.createElement('canvas');c.width=OW;c.height=OH;
       c.getContext('2d').drawImage(img,-ox/s,(FT-oy)/s,W/s,FH/s,0,0,OW,OH);
-      let u=c.toDataURL('image/webp',.8);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');
+      let u=c.toDataURL('image/webp',.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');
       out='a'+uid();state.assets[out]=u;
     }}]});
   const m=[...document.querySelectorAll('.modal')].pop(),i1=m.querySelector('#ci1'),i2=m.querySelector('#ci2'),cw=m.querySelector('#cw'),cz=m.querySelector('#cz');
