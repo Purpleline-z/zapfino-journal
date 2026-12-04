@@ -408,7 +408,7 @@ const local={state:'idle'};
 const drive={client:null,token:null,exp:0,connected:false,fileId:null,state:'off',saving:false,again:false,dirty:false,cb:null};
 function setStatus(){
   const chip=$('#status'), txt=$('#statusTxt'); let t='',cls='';
-  if(local.state==='saving'){t='保存中…';cls='busy'} else if(local.state==='fail'){t='本机保存失败';cls='bad'} else {t='已保存到本机'}
+  if(local.state==='saving'){t='停笔后自动保存…';cls='busy'} else if(local.state==='fail'){t='本机保存失败';cls='bad'} else {t='已保存到本机'}
   if(drive.connected||drive.state==='expired'){
     const m={syncing:'Drive 同步中…',pending:'Drive 有未同步的修改',synced:'Drive 已同步',error:'Drive 同步失败',expired:'Drive 需要重新连接',idle:'Drive 已连接'};
     t+=' · '+(m[drive.state]||'Drive 已连接');
@@ -451,15 +451,20 @@ function undo(){if(hist.i>0){hist.i--;restore()}}
 function redo(){if(hist.i<hist.stack.length-1){hist.i++;restore()}}
 
 let tLocal,tDrive;
-function markDirty(){
-  state.updatedAt=Date.now(); local.state='saving'; setStatus();
-  clearTimeout(tLocal); tLocal=setTimeout(saveLocal,500);
-  if(drive.connected){drive.dirty=true;drive.state='pending';setStatus()}   // Drive upload is NOT triggered per edit: auto every 5 min, or manual (button / Ctrl+S)
-}
-const SYNC_EVERY=5*60*1000;
-const IDLE_MS=15000; let lastAct=performance.now();
+/* Saving serializes the whole journal (strokes + images), which can block the main thread for a noticeable moment.
+   So neither the local save nor the Drive upload runs while the user is working: they wait for a real pause. */
+const IDLE_MS=15000, LOCAL_IDLE_MS=10000, SYNC_EVERY=5*60*1000; let lastAct=performance.now();
 ['pointerdown','pointerup','keydown','input','wheel','touchstart'].forEach(n=>window.addEventListener(n,()=>{lastAct=performance.now()},true));
 window.addEventListener('pointermove',e=>{if(e.pointerType==='pen'||e.buttons)lastAct=performance.now()},true);
+function localTick(){
+  if(performance.now()-lastAct<LOCAL_IDLE_MS){clearTimeout(tLocal);tLocal=setTimeout(localTick,2000);return}
+  saveLocal();
+}
+function markDirty(){
+  state.updatedAt=Date.now(); local.state='saving'; setStatus();
+  clearTimeout(tLocal); tLocal=setTimeout(localTick,2000);   // flushed at once on tab hide / page close / Ctrl+S
+  if(drive.connected){drive.dirty=true;drive.state='pending';setStatus()}   // Drive upload is NOT triggered per edit: auto every 5 min, or manual (button / Ctrl+S)
+}
 function autoSyncTick(){
   if(!drive.connected||!(drive.state==='pending'||drive.state==='error'))return;
   // never interrupt typing / writing: upload only after IDLE_MS with no activity, otherwise look again in 3 s
@@ -1346,6 +1351,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='['||e.key===']'){it.rot+=e.key===']'?5:-5;syncEl(it,el);commitSoon()}
 });
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tLocal);saveLocal();if(drive.connected&&drive.state==='pending'){clearTimeout(tDrive);saveDrive()}}});
+window.addEventListener('pagehide',()=>{clearTimeout(tLocal);saveLocal()});
 
 /* ---------- boot ---------- */
 function applyLoaded(d){state=hydrate(d);selId=null;resetHistory();renderAll()}
