@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pen test</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fbfaf7;color:#1a1a1a;font:13px/1.5 -apple-system,"Noto Serif SC",serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;left:12px;top:12px;background:rgba(251,250,247,.92);border:1px solid #c9c6bd;padding:8px 10px;max-width:330px;pointer-events:none;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#clr{position:fixed;right:12px;top:12px;font:inherit;padding:6px 14px;border:1px solid #1a1a1a;background:#fbfaf7;color:#1a1a1a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<button id="clr">清除</button>
+<script>
+/* Raw pointer-event diagnostic. Draws exactly what the browser delivers, nothing is filtered or smoothed.
+   Write some Chinese with the Pencil at the angles that fail in the journal, then read the counters. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hud=document.getElementById('hud');
+function fit(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;ctx.setTransform(r,0,0,r,0,0);ctx.lineCap='round';ctx.lineJoin='round'}
+addEventListener('resize',fit);fit();
+const N={down:0,up:0,cancel:0,move:0,tiny:0,penDown:0,touchDown:0};
+const log=[];const active=new Map();let last='';
+const say=s=>{log.unshift(s);if(log.length>9)log.pop()};
+function show(){hud.textContent=
+`笔按下 ${N.penDown}   手指按下 ${N.touchDown}
+抬起 ${N.up}   取消(cancel) ${N.cancel}   极短笔画 ${N.tiny}
+移动事件 ${N.move}
+现在:${last||'—'}
+─────
+${log.join('\n')}`}
+const col=t=>t==='pen'?'#1a1a1a':t==='touch'?'#c0392b':'#2f4b7c';
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();N.down++;e.pointerType==='pen'?N.penDown++:e.pointerType==='touch'&&N.touchDown++;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  active.set(e.pointerId,{x:e.clientX,y:e.clientY,moves:0,t:e.pointerType,t0:performance.now(),pmax:e.pressure});
+  ctx.fillStyle=col(e.pointerType);ctx.beginPath();ctx.arc(e.clientX,e.clientY,1.5+3*(e.pressure||0),0,7);ctx.fill();
+  last=`down ${e.pointerType} p=${e.pressure.toFixed(2)} tilt=${e.tiltX|0},${e.tiltY|0}`;show();
+});
+cv.addEventListener('pointermove',e=>{
+  const a=active.get(e.pointerId);if(!a)return;
+  for(const c of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){
+    N.move++;a.moves++;a.pmax=Math.max(a.pmax,c.pressure);
+    ctx.strokeStyle=col(a.t);ctx.lineWidth=1+4*(c.pressure||.3);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.clientX,c.clientY);ctx.stroke();a.x=c.clientX;a.y=c.clientY;
+  }
+  last=`move ${e.pointerType} p=${e.pressure.toFixed(2)} tilt=${e.tiltX|0},${e.tiltY|0}`;if(N.move%4===0)show();
+});
+function end(e,kind){
+  const a=active.get(e.pointerId);if(!a)return;active.delete(e.pointerId);
+  kind==='cancel'?N.cancel++:N.up++;
+  const ms=Math.round(performance.now()-a.t0);
+  if(a.moves<3&&kind!=='cancel')N.tiny++;
+  if(kind==='cancel'){ctx.strokeStyle='#c0392b';ctx.lineWidth=1;ctx.beginPath();ctx.arc(a.x,a.y,9,0,7);ctx.stroke()}
+  say(`${kind==='cancel'?'✗ 取消':'✓ 抬起'} ${a.t} ${a.moves} 个点 ${ms}ms 最大压力 ${a.pmax.toFixed(2)}`);
+  last=`${kind} ${e.pointerType}`;show();
+}
+cv.addEventListener('pointerup',e=>end(e,'up'));
+cv.addEventListener('pointercancel',e=>end(e,'cancel'));
+cv.addEventListener('lostpointercapture',e=>{if(active.has(e.pointerId))end(e,'cancel')});
+['contextmenu','selectstart','gesturestart'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
+document.getElementById('clr').onclick=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);Object.keys(N).forEach(k=>N[k]=0);log.length=0;last='';show()};
+show();
+</script>
+</body>
+</html>
